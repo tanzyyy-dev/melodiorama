@@ -1,0 +1,123 @@
+# Melodiorama
+
+**Music in motion.**
+
+Melodiorama は、美しい音楽と、それを奏でる独創的な機械仕掛けの演奏装置を鑑賞する Web アート作品です。
+音楽プレイヤーでもゲームでもなく、音と映像が一体になった「動く彫刻」を、ブラウザだけで楽しめます。
+
+- 公開 URL: https://tanzyyy-dev.github.io/melodiorama/
+- 作品 0001 固定: https://tanzyyy-dev.github.io/melodiorama/?id=0001
+
+## 収録作品
+
+| ID | 作品 | 楽曲 |
+| --- | --- | --- |
+| 0001 | **Spiral Carillon**（螺旋のカリヨン） | J. S. バッハ《平均律クラヴィーア曲集 第1巻》前奏曲 第1番 ハ長調 BWV 846 |
+
+**Spiral Carillon** — 46 本の調律された金属バーを、半音ごとに 30° ずつ回しながら積み上げた「音高の螺旋」の塔。
+12 半音で 1 周するので、オクターブ違いの音は真上・真下にそろいます。ビー玉がバーからバーへ跳ねて前奏曲を奏で、
+曲が進むにつれて演奏者が増え（金 → 銅 → ガラス）、属音保続では天井から長い振り子が降りてきます。
+鳴った音どうしは光の糸で結ばれ、最後に塔を真上から見ると、楽曲全体の和声が一枚の模様として現れます。
+
+## 鑑賞のしかた
+
+- 画面のどこかをタップ（クリック / Enter）すると、ゼンマイが巻かれて演奏が始まります。
+- 演奏中にタップ / クリック / Space / K で一時停止・再開、Esc で一時停止、M で消音を切り替えます。
+- 終わったあとにタップすると、もう一度最初から演奏します。
+- URL の `?id=0001` を保存すれば、いつでも同じ作品を鑑賞できます（ID なしでアクセスすると登録作品からランダムに選ばれ、URL に ID が書き込まれます）。
+- OS の「視差効果を減らす / 動きを減らす」設定を有効にすると、カメラが固定され、光の演出が穏やかになります。
+
+## 技術スタック
+
+| 用途 | 採用技術 |
+| --- | --- |
+| 言語・ビルド | TypeScript 6 / Vite 8 |
+| 3D 描画 | Three.js r187（WebGL2、ポストエフェクトに UnrealBloom） |
+| 音響 | Web Audio API（音色は加算合成で事前生成、残響は手続き的に生成したインパルス応答） |
+| テスト | Vitest（単体テスト）/ Playwright（ブラウザ検証・音質検証スクリプト） |
+| 静的解析 | TypeScript strict / ESLint（typescript-eslint） |
+| 公開 | GitHub Actions → GitHub Pages |
+
+外部 API・サーバー・データベース・外部アセット（画像・音源・フォント）は一切使用しません。すべて静的ファイルで動作します。
+選定理由は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を参照してください。
+
+## ローカル開発
+
+Node.js 22.12 以上（CI は 24）が必要です。
+
+```sh
+npm ci
+npm run dev        # http://localhost:5173/melodiorama/
+```
+
+開発・検証用の URL パラメータ（一般の鑑賞者には案内しません）:
+
+| パラメータ | 内容 |
+| --- | --- |
+| `preview=<秒>` | 音を鳴らさず、指定した音楽時刻の静止画を描く（構図確認用） |
+| `from=<秒>` | 最初の再生をその音楽時刻から始める（終盤の確認用） |
+| `quality=0\|1\|2` | 描画品質を固定する（0: 低、1: 中、2: 高） |
+
+## ビルドとテスト
+
+```sh
+npm run typecheck  # 型チェック
+npm run lint       # ESLint
+npm test           # 単体テスト (Vitest)
+npm run build      # 型チェック + 本番ビルド (dist/)
+npm run preview    # ビルド結果をサブパス /melodiorama/ で確認
+npm run check      # 上記をまとめて実行
+
+# ブラウザでの動作確認 (要: npx playwright install chromium webkit)
+npm run build && npm run test:e2e
+npm run test:e2e -- --browser=webkit
+
+# 音質検証: 全曲を書き出してピーク・クリッピング・音量推移を表示 (npm run dev を起動した状態で)
+node scripts/render-audio.mjs http://localhost:5173/melodiorama/ out.wav
+```
+
+## デプロイ
+
+`main` ブランチへ push すると、GitHub Actions（[.github/workflows/deploy.yml](.github/workflows/deploy.yml)）が
+型チェック・Lint・単体テスト・ビルドを行い、成功した場合のみ GitHub Pages へ公開します。
+リポジトリの Settings → Pages → Source は「GitHub Actions」に設定しておく必要があります。
+
+## ディレクトリ構成
+
+```
+index.html                  画面の骨格 (開始案内・キャプション・終了表示)
+public/                     そのまま配信するファイル (第三者ライセンス表記)
+src/
+  main.ts                   起動: URL から作品を選び App を作る
+  styles.css                UI の見た目 (控えめな文字だけ)
+  app/
+    app.ts                  ライフサイクル (開始・一時停止・復帰・終了・再生し直し・描画ループ)
+    selectWork.ts           作品 ID の解釈とランダム選択
+  core/                     作品をまたいで使う共通処理
+    work.ts                 作品とアプリの間の約束事 (WorkModule / WorkInstance)
+    math.ts                 補間・再現可能な乱数・積分表
+    timeline/               音符の型、テンポマップ
+    audio/                  AudioEngine (出力系統)、Transport (先行予約と音楽時計)、残響
+    render/                 Stage (WebGL・ブルーム・品質)、品質推定、画面比に応じた構図計算
+    motion/                 放物線の逆算など、発音時刻に合わせる動きの部品
+  works/
+    registry.ts             公開作品の一覧 (ID → 遅延読み込み)
+    0001-spiral-carillon/   作品 0001 (楽譜・音色・振り付け・装置・カメラ)
+tests/                      単体テスト
+scripts/                    ブラウザ検証 (e2e.mjs)・音質検証 (render-audio.mjs)
+docs/                       設計・制作ルール・権利情報
+```
+
+## ドキュメント
+
+- [AGENTS.md](AGENTS.md) — このリポジトリで作業する人・エージェントのための共通ルール
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — システム構成と同期方式
+- [docs/WORK_CREATION_GUIDE.md](docs/WORK_CREATION_GUIDE.md) — 新しい作品の作り方
+- [docs/DESIGN_GUIDELINES.md](docs/DESIGN_GUIDELINES.md) — 鑑賞体験とデザインの基準
+- [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md) — 楽曲・素材の出典と権利確認
+
+## ライセンス
+
+楽曲はいずれもパブリックドメインです（詳細は [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)）。
+同梱している第三者ソフトウェアのライセンスは [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt) にあります。
+本リポジトリのソースコード自体のライセンスは未設定です（設定されるまでは著作権者が権利を留保します）。

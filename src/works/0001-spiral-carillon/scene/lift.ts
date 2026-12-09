@@ -13,7 +13,7 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { mulberry32 } from '../../../core/audio/reverb';
+import { mulberry32 } from '../../../core/math';
 import { EMITTER } from '../layout';
 import type { Materials } from './materials';
 import { PLINTH_TOP } from './tower';

@@ -1,6 +1,6 @@
 import { toAudioBuffer, type AudioEngine, type Voice } from '../../core/audio/engine';
 import type { AudioCue } from '../../core/audio/transport';
-import { mulberry32 } from '../../core/audio/reverb';
+import { mulberry32 } from '../../core/math';
 import { midiToFrequency, type NoteEvent } from '../../core/timeline/types';
 import { barAngle, register } from './layout';
 

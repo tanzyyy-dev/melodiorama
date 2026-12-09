@@ -3,6 +3,8 @@
  * 指数減衰するステレオノイズに、時間とともに下がるローパスをかけることで
  * 「高域ほど早く減衰する」自然なホールの響きを近似する。
  */
+import { mulberry32 } from '../math';
+
 export interface ReverbOptions {
   seconds: number;
   /** 初期反射までの遅れ (秒) */
@@ -21,18 +23,6 @@ export const DEFAULT_REVERB: ReverbOptions = {
   darkHz: 1200,
   seed: 0x5eed,
 };
-
-/** 再現可能な疑似乱数 (mulberry32) */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export function createReverbImpulse(
   sampleRate: number,

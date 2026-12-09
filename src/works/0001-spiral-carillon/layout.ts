@@ -6,11 +6,9 @@
  * バーは外周のレールから内側へ片持ちで伸び、中央は吹き抜けになっている。
  * ビー玉はこの吹き抜けを横切ってバーからバーへ跳ぶ。
  */
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+import type { Vec3 } from '../../core/motion/ballistic';
+
+export type { Vec3 };
 
 export const LOW_MIDI = 36; // C2
 export const HIGH_MIDI = 81; // A5

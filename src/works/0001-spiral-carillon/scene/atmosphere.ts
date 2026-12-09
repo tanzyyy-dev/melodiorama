@@ -14,7 +14,7 @@ import {
   SphereGeometry,
   type Texture,
 } from 'three';
-import { mulberry32 } from '../../../core/audio/reverb';
+import { mulberry32 } from '../../../core/math';
 import { lastIndexAtOrBefore } from '../../../core/timeline/types';
 import { strikePoint } from '../layout';
 import { glowColor } from './materials';

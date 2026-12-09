@@ -1,3 +1,5 @@
+import { smoothstep } from '../../core/math';
+import { ballisticAt, solveLaunch as solveBallistic } from '../../core/motion/ballistic';
 import type { NoteEvent } from '../../core/timeline/types';
 import { lastIndexAtOrBefore } from '../../core/timeline/types';
 import {
@@ -88,11 +90,7 @@ export interface MarblePath {
 const STINT_GAP = 2.5;
 
 export function solveLaunch(p0: Vec3, p1: Vec3, duration: number): Vec3 {
-  return {
-    x: (p1.x - p0.x) / duration,
-    y: (p1.y - p0.y) / duration + 0.5 * GRAVITY * duration,
-    z: (p1.z - p0.z) / duration,
-  };
+  return solveBallistic(p0, p1, duration, GRAVITY);
 }
 
 function distance(a: Vec3, b: Vec3): number {
@@ -192,9 +190,7 @@ export function marblePosition(path: MarblePath, t: number, out: Vec3, vel?: Vec
     return true;
   }
   const tau = t - s.t0;
-  out.x = s.p0.x + s.v0.x * tau;
-  out.y = s.p0.y + s.v0.y * tau - 0.5 * GRAVITY * tau * tau;
-  out.z = s.p0.z + s.v0.z * tau;
+  ballisticAt(s.p0, s.v0, tau, GRAVITY, out);
   if (vel) {
     vel.x = s.v0.x;
     vel.y = s.v0.y - GRAVITY * tau;
@@ -270,11 +266,6 @@ export function planPendulum(hitNotes: NoteEvent[]): PendulumPlan | null {
     raiseStart: last + period,
     raiseEnd: last + period + RAISE_TIME,
   };
-}
-
-function smoothstep(e0: number, e1: number, x: number): number {
-  const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return u * u * (3 - 2 * u);
 }
 
 /**

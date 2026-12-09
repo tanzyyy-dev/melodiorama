@@ -7,6 +7,7 @@ import {
   SpotLight,
 } from 'three';
 import type { AudioEngine } from '../../core/audio/engine';
+import { createIntegralTable, smoothstep } from '../../core/math';
 import type { QualityProfile } from '../../core/render/quality';
 import type { FrameState, WorkInstance, WorkMeta, WorkModule, WorkSetupContext } from '../../core/work';
 import { CameraRig, pendulumProfileAzimuth, type Shot } from './camera';
@@ -33,25 +34,6 @@ export const meta: WorkMeta = {
 };
 
 const START_TIME = -4.2;
-
-function smoothstep(e0: number, e1: number, x: number): number {
-  const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return u * u * (3 - 2 * u);
-}
-
-/** 装置の稼働量 (リフトの回転など) を音楽時刻から求める表 */
-function buildMachineTable(from: number, to: number, speed: (t: number) => number) {
-  const dt = 0.05;
-  const values: number[] = [0];
-  for (let t = from; t < to; t += dt) values.push(values[values.length - 1] + speed(t + dt / 2) * dt);
-  return (t: number) => {
-    const x = (t - from) / dt;
-    if (x <= 0) return 0;
-    if (x >= values.length - 1) return values[values.length - 1];
-    const i = Math.floor(x);
-    return values[i] + (values[i + 1] - values[i]) * (x - i);
-  };
-}
 
 function create(ctx: WorkSetupContext): WorkInstance {
   const score = buildPreludeScore();
@@ -132,7 +114,7 @@ function create(ctx: WorkSetupContext): WorkInstance {
   ];
   const rig = new CameraRig(shots, notes);
 
-  const machine = buildMachineTable(START_TIME - 1, last + 12, (t) => smoothstep(-3, -1.5, t) * (1 - smoothstep(last + 2, last + 7, t)));
+  const machine = createIntegralTable(START_TIME - 1, last + 12, (t) => smoothstep(-3, -1.5, t) * (1 - smoothstep(last + 2, last + 7, t)));
   let bank: SampleBank | null = null;
   let quality = ctx.quality;
 
