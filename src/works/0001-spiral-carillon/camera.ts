@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import { fitDistance, landscapeness, splineAt, visibleHeight } from '../../core/render/framing';
 import type { NoteEvent } from '../../core/timeline/types';
-import { TOWER_MID, barAngle, contactPoint } from './layout';
+import { barAngle, contactPoint } from './layout';
 import { KEY_ANGLE } from './scene/tower';
 
 export interface Shot {
@@ -46,10 +46,10 @@ export class CameraRig {
         if (d < -3 * sigma || d > 3 * sigma) continue;
         const w = Math.exp(-(d * d) / (2 * sigma * sigma));
         wsum += w;
-        ysum += w * contactPoint(n.midi, 0).y;
+        ysum += w * contactPoint(n.midi).y;
       }
       this.activityTimes.push(t);
-      this.activityY.push(wsum > 0.01 ? ysum / wsum : TOWER_MID);
+      this.activityY.push(wsum > 0.01 ? ysum / wsum : FRAME_MID);
     }
   }
 
@@ -80,18 +80,18 @@ export class CameraRig {
 
     // 縦長: 塔の幅に合わせる / 横長: 高さに合わせて少し寄る
     const base = fitDistance({
-      width: 2.9 - 0.3 * (1 - land),
-      height: 4.6 - 1.0 * land,
-      depth: 1.0,
+      width: 3.6 - 0.35 * (1 - land),
+      height: 6.0 - 1.4 * land,
+      depth: 1.5,
       fovDeg: cam.fov,
       aspect,
     });
     const dist = base * distMul;
     // 画面に塔の全高が収まらないときだけ、演奏している高さを追いかける
-    const visH = visibleHeight(dist - 1.0, cam.fov);
-    const need = Math.min(1, Math.max(0, (5.2 - visH) / 2.2));
+    const visH = visibleHeight(dist - 1.5, cam.fov);
+    const need = Math.min(1, Math.max(0, (6.8 - visH) / 2.6));
     const activity = this.activityAt(t);
-    const targetY = TOWER_MID + 0.1 + (activity - TOWER_MID) * follow * need;
+    const targetY = FRAME_MID + (activity - FRAME_MID) * follow * need;
 
     const cosEl = Math.cos(el);
     cam.position.set(Math.cos(az) * cosEl * dist, targetY + Math.sin(el) * dist, Math.sin(az) * cosEl * dist);
@@ -109,7 +109,10 @@ export class CameraRig {
   }
 }
 
-/** 第 24〜31 小節で振り子の振れを真横から見る方位 */
-export function pendulumProfileAzimuth(midi: number): number {
+/** 装置全体 (台座からランタンまで) の高さの中央 */
+const FRAME_MID = 3.2;
+
+/** 第 24〜31 小節でハンマーの振りを真横から見る方位 */
+export function hammerProfileAzimuth(midi: number): number {
   return barAngle(midi) - Math.PI / 2;
 }

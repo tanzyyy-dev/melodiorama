@@ -10,18 +10,17 @@ import type { AudioEngine } from '../../core/audio/engine';
 import { createIntegralTable, smoothstep } from '../../core/math';
 import type { QualityProfile } from '../../core/render/quality';
 import type { FrameState, WorkInstance, WorkMeta, WorkModule, WorkSetupContext } from '../../core/work';
-import { CameraRig, pendulumProfileAzimuth, type Shot } from './camera';
+import { CameraRig, hammerProfileAzimuth, type Shot } from './camera';
 import { buildChoreography } from './choreography';
 import { createCues, renderSampleBank, type SampleBank } from './instrument';
-import { EMITTER } from './layout';
 import { buildPreludeScore } from './score';
 import { Dust, Floor, Sky, Sparks } from './scene/atmosphere';
 import { Lattice } from './scene/lattice';
-import { Lift } from './scene/lift';
-import { Marbles } from './scene/marbles';
+import { Balls } from './scene/balls';
+import { Hammer } from './scene/hammer';
+import { LIFT_TOP, Lift } from './scene/lift';
 import { createNightEnvironment } from './scene/environment';
 import { createMaterials } from './scene/materials';
-import { Pendulum } from './scene/pendulum';
 import { KEY_ANGLE, Tower } from './scene/tower';
 
 export const meta: WorkMeta = {
@@ -55,14 +54,14 @@ function create(ctx: WorkSetupContext): WorkInstance {
   scene.add(sky.group);
   const floor = new Floor();
   scene.add(floor.mesh);
-  const tower = new Tower(mats, notes);
+  const tower = new Tower(mats, notes, choreo.releasesByMidi);
   scene.add(tower.group);
   const lift = new Lift(mats);
   scene.add(lift.group);
-  const marbles = new Marbles(choreo.marbles);
-  scene.add(marbles.group);
-  const pendulum = choreo.pendulum ? new Pendulum(choreo.pendulum, mats) : null;
-  if (pendulum) scene.add(pendulum.group);
+  const balls = new Balls(choreo.balls, mats.steel);
+  scene.add(balls.group);
+  const hammer = choreo.hammer ? new Hammer(choreo.hammer, mats) : null;
+  if (hammer) scene.add(hammer.group);
   const lattice = new Lattice(choreo.lattice);
   scene.add(lattice.mesh);
   const sparks = new Sparks(
@@ -78,8 +77,8 @@ function create(ctx: WorkSetupContext): WorkInstance {
   const hemi = new HemisphereLight(0x6f7fb8, 0x2a1a10, 0.6);
   scene.add(hemi);
   const key = new SpotLight(0xffe0b5, 80, 0, 0.55, 0.75, 2);
-  key.position.set(Math.cos(KEY_ANGLE + 0.6) * 5.5, 8.5, Math.sin(KEY_ANGLE + 0.6) * 5.5);
-  key.target.position.set(0, 1.8, 0);
+  key.position.set(Math.cos(KEY_ANGLE + 0.6) * 6.5, 10, Math.sin(KEY_ANGLE + 0.6) * 6.5);
+  key.target.position.set(0, 2.6, 0);
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
@@ -88,13 +87,13 @@ function create(ctx: WorkSetupContext): WorkInstance {
   rim.position.set(-4, 6, -6);
   scene.add(rim);
   const lanternLight = new PointLight(0xffc27a, 4, 0, 2);
-  lanternLight.position.set(EMITTER.x, EMITTER.y + 0.1, EMITTER.z);
+  lanternLight.position.set(0, LIFT_TOP + 0.2, 0);
   scene.add(lanternLight);
   const bowlLight = new PointLight(0xffa860, 0.5, 0, 2);
-  bowlLight.position.set(0, 0.55, 0);
+  bowlLight.position.set(0, 0.6, 0);
   scene.add(bowlLight);
 
-  const pAz = choreo.pendulum ? pendulumProfileAzimuth(choreo.pendulum.midi) : 3.6;
+  const pAz = choreo.hammer ? hammerProfileAzimuth(choreo.hammer.midi) : 3.6;
   const K = KEY_ANGLE;
   const shots: Shot[] = [
     { at: START_TIME - 0.5, az: K - 0.25, el: 0.05, dist: 1.25, follow: 0 },
@@ -154,14 +153,9 @@ function create(ctx: WorkSetupContext): WorkInstance {
       hemi.intensity = 0.6 * lit;
       key.intensity = 80 * lit;
       rim.intensity = 1.4 * lit;
-      // ランタン: ビー玉を送り出すたびに明るく脈打つ
-      let pulse = 0;
-      for (const e of choreo.emissions) {
-        const age = t - e;
-        if (age >= 0 && age < 1.5) pulse += Math.exp(-age / 0.3);
-      }
-      tower.lanternMaterial.emissiveIntensity = 0.35 + 1.4 * level + 2.2 * pulse;
-      lanternLight.intensity = 1 + 4 * level + 5 * pulse;
+      // ランタン: ゼンマイが巻かれて装置が動いている間だけ灯る
+      lift.lanternMaterial.emissiveIntensity = 0.35 + 1.6 * level;
+      lanternLight.intensity = 1 + 5 * level;
       bowlLight.intensity = 0.15 + 0.35 * level;
 
       // 巻き鍵: 開始直後に 2 回転
@@ -169,9 +163,10 @@ function create(ctx: WorkSetupContext): WorkInstance {
 
       const glowScale = quality.bloom ? 1 : 1.35;
       tower.update(t, glowScale);
-      marbles.update(t, cam.position, reducedMotion ? 0.5 : 1);
-      pendulum?.update(t);
-      lift.update(machine(t));
+      balls.update(t, cam.position, reducedMotion ? 0.5 : 1);
+      const m = machine(t);
+      hammer?.update(t, m);
+      lift.update(m);
 
       const pr = viewport.pixelRatio;
       const reveal = smoothstep(last + 0.5, last + 4.5, t);
@@ -188,8 +183,8 @@ function create(ctx: WorkSetupContext): WorkInstance {
     dispose() {
       tower.dispose();
       lift.dispose();
-      marbles.dispose();
-      pendulum?.dispose();
+      balls.dispose();
+      hammer?.dispose();
       lattice.dispose();
       sparks.dispose();
       sky.dispose();

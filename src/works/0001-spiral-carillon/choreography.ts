@@ -1,255 +1,191 @@
 import { smoothstep } from '../../core/math';
-import { ballisticAt, solveLaunch as solveBallistic } from '../../core/motion/ballistic';
+import { ballisticAt } from '../../core/motion/ballistic';
 import type { NoteEvent } from '../../core/timeline/types';
 import { lastIndexAtOrBefore } from '../../core/timeline/types';
 import {
-  BAR_THICKNESS,
-  BOWL_Y,
-  EMITTER,
+  CASING_R,
+  DROP_TIME,
+  EDGE_OFFSET,
   GRAVITY,
+  GUTTER_Y,
+  RESTITUTION_BAR,
+  RESTITUTION_GLASS,
+  ballRadius,
   barAngle,
-  barTipR,
-  barY,
+  barCenterR,
+  barTopY,
   contactPoint,
+  gatePoint,
   strikePoint,
   type Vec3,
 } from './layout';
 import { VOICE_RUN } from './score';
 
 /**
- * 振り付け: 楽譜から「どのビー玉 (または振り子) がどの音を打つか」と、
- * その軌道を事前計算する。すべての軌道は発音時刻ちょうどにバーへ届くよう
- * 放物線を逆算して作るため、映像は音楽時刻 t だけで一意に決まる。
+ * 振り付け: 楽譜から各音の「打ち手」と、その動きを事前計算する。
+ *
+ * ・ほとんどの音は鉄球が打つ。鉄球はバーの真上の管の出口で静止しており、
+ *   発音時刻の DROP_TIME 秒前に放されて自由落下し、ちょうど発音時刻にバーの角を打つ。
+ *   打撃後は反発係数と接触面の向きに従って外側へそれ、ガラスケースで跳ね返って樋に落ちる。
+ *   すべての区間が放物運動なので、位置は音楽時刻 t から直接計算できる。
+ * ・属音保続 (第 24〜31 小節) のバスの G は、カムで持ち上げられたハンマーが
+ *   重力で落ちて打つ。
  */
-export type MarbleKind = 'gold' | 'bronzeA' | 'bronzeB' | 'glassA' | 'glassB';
-export type Performer = MarbleKind | 'pendulum';
+export type Performer = 'ball' | 'hammer';
 
-export const MARBLE_KINDS: readonly MarbleKind[] = ['gold', 'bronzeA', 'bronzeB', 'glassA', 'glassB'];
-
-export const MARBLE_RADIUS: Record<MarbleKind, number> = {
-  gold: 0.062,
-  bronzeA: 0.072,
-  bronzeB: 0.064,
-  glassA: 0.054,
-  glassB: 0.054,
-};
-
-/**
- * 曲の進行に合わせた配役。新しい仕掛けが段階的に現れる:
- *   1–4    金のビー玉が一つですべての音を奏でる
- *   5–11   銅のビー玉が左手 (バス) を受け持つ
- *   12–23  ガラスのビー玉が加わり、5 つの声部それぞれに 1 つずつ
- *   24–31  属音保続: 天井から降りてくる振り子がバスの G を打つ
- *   32     振り子が去り、銅のビー玉が戻る
- *   33–34  金のビー玉の独奏 (カデンツァ)
- *   35     全員が終止和音に集まる
- */
 export function performerOf(note: Pick<NoteEvent, 'bar' | 'voice'>): Performer {
-  const { bar, voice } = note;
-  if (bar <= 4) return 'gold';
-  if (bar <= 11) return voice <= 2 ? 'bronzeA' : 'gold';
-  if (bar <= 32) {
-    if (voice === 1) return bar >= 24 && bar <= 31 ? 'pendulum' : 'bronzeA';
-    if (voice === 2) return 'bronzeB';
-    if (voice === 3) return 'glassA';
-    if (voice === 4) return 'glassB';
-    return 'gold';
-  }
-  if (bar <= 34) {
-    if (voice === 1) return 'bronzeA';
-    if (voice === 2) return 'bronzeB';
-    if (voice === VOICE_RUN) return 'gold';
-  }
-  const finalCast: Performer[] = ['bronzeA', 'bronzeB', 'gold', 'glassA', 'glassB'];
-  return finalCast[voice - 1];
+  return note.voice === 1 && note.bar >= 24 && note.bar <= 31 ? 'hammer' : 'ball';
 }
 
-export interface FlightSegment {
+export interface Segment {
   t0: number;
   t1: number;
   p0: Vec3;
-  /** 飛行中の初速。休止中は 0 */
   v0: Vec3;
+  /** 樋の中で静止している */
   rest: boolean;
-  /** 休止中に乗っているバー */
-  midi: number | null;
 }
 
-export interface MarblePath {
-  kind: MarbleKind;
+export interface BallFlight {
+  note: NoteEvent;
+  midi: number;
   radius: number;
-  segments: FlightSegment[];
-  /** 出現 (ランタンから出る) 時刻 */
-  appearTimes: number[];
-  /** 受け皿に落ちて消える時刻 */
-  vanishTimes: number[];
-  hits: NoteEvent[];
+  /** 管の出口の爪が開く時刻 */
+  release: number;
+  /** 打撃直前・直後の速度 (検証用) */
+  impactIn: Vec3;
+  impactOut: Vec3;
+  segments: Segment[];
+  /** 樋の排出口に消える時刻 */
+  end: number;
 }
 
-/** これより長い休みがあれば一度退場して受け皿に戻る */
-const STINT_GAP = 2.5;
+const DRAIN_TIME = 0.35;
 
-export function solveLaunch(p0: Vec3, p1: Vec3, duration: number): Vec3 {
-  return solveBallistic(p0, p1, duration, GRAVITY);
+function radialDir(midi: number): Vec3 {
+  const a = barAngle(midi);
+  return { x: Math.cos(a), y: 0, z: Math.sin(a) };
 }
 
-function distance(a: Vec3, b: Vec3): number {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** 衝突: 速度 v を法線 n の面で反射させる (法線方向の成分だけ反発係数 e 倍に減る) */
+export function reflect(v: Vec3, n: Vec3, e: number): Vec3 {
+  const dot = v.x * n.x + v.y * n.y + v.z * n.z;
+  if (dot >= 0) return { ...v };
+  const k = (1 + e) * dot;
+  return { x: v.x - k * n.x, y: v.y - k * n.y, z: v.z - k * n.z };
 }
 
-/** 休符のあとの跳躍時間: 距離が長いほど少し長く、ただし音の間隔を超えない */
-export function hopDuration(gap: number, dist: number): number {
-  const ideal = Math.min(0.46, 0.25 + dist * 0.06);
-  return gap - ideal < 0.03 ? gap : ideal;
+/** 放物運動で高さ y まで下降して到達する時間 */
+function timeToHeight(y0: number, vy: number, y: number): number {
+  const a = 0.5 * GRAVITY;
+  const disc = vy * vy + 4 * a * (y0 - y);
+  return (vy + Math.sqrt(Math.max(0, disc))) / (2 * a);
 }
 
-function entryDuration(target: Vec3): number {
-  const drop = Math.max(0, EMITTER.y - target.y);
-  return Math.min(1.2, Math.max(0.6, 0.3 + Math.sqrt((2 * drop) / GRAVITY)));
-}
+export function buildBallFlight(note: NoteEvent): BallFlight {
+  const midi = note.midi;
+  const R = ballRadius(midi);
+  const u = radialDir(midi);
+  const gate = gatePoint(midi);
+  const contact = contactPoint(midi);
+  const release = note.time - DROP_TIME;
+  const segments: Segment[] = [];
 
-const BOWL_SPOTS: Record<MarbleKind, number> = { gold: 0, bronzeA: 1.3, bronzeB: 2.6, glassA: 3.9, glassB: 5.2 };
+  // 1. 管の出口から静止状態で放され、自由落下する
+  segments.push({ t0: release, t1: note.time, p0: gate, v0: { x: 0, y: 0, z: 0 }, rest: false });
+  const impactIn = { x: 0, y: -GRAVITY * DROP_TIME, z: 0 };
 
-function buildPath(kind: MarbleKind, hits: NoteEvent[], lastNoteTime: number): MarblePath {
-  const radius = MARBLE_RADIUS[kind];
-  const segments: FlightSegment[] = [];
-  const appearTimes: number[] = [];
-  const vanishTimes: number[] = [];
+  // 2. バー外端の角で跳ね返る。接触点の法線は外側へ傾いている
+  const s = EDGE_OFFSET;
+  const c = Math.sqrt(1 - s * s);
+  const n = { x: u.x * s, y: c, z: u.z * s };
+  const impactOut = reflect(impactIn, n, RESTITUTION_BAR);
+  const ground = GUTTER_Y + R;
+  let p = contact;
+  let v = impactOut;
+  let t = note.time;
 
-  // 休みの長さで「出番」に分ける
-  const stints: NoteEvent[][] = [];
-  for (const h of hits) {
-    const cur = stints[stints.length - 1];
-    if (cur && h.time - cur[cur.length - 1].time <= STINT_GAP) cur.push(h);
-    else stints.push([h]);
+  // ガラスケースに当たるか、先に樋に着くか
+  const vr = v.x * u.x + v.z * u.z;
+  const r0 = p.x * u.x + p.z * u.z;
+  const tWall = vr > 0 ? (CASING_R - R - r0) / vr : Infinity;
+  const tGround = timeToHeight(p.y, v.y, ground);
+  if (tWall < tGround) {
+    segments.push({ t0: t, t1: t + tWall, p0: p, v0: v, rest: false });
+    p = ballisticAt(p, v, tWall, GRAVITY, { x: 0, y: 0, z: 0 });
+    // 3. ガラスの内面 (法線は中心向き) で跳ね返る
+    v = reflect({ x: v.x, y: v.y - GRAVITY * tWall, z: v.z }, { x: -u.x, y: 0, z: -u.z }, RESTITUTION_GLASS);
+    t += tWall;
   }
+  const tFall = timeToHeight(p.y, v.y, ground);
+  segments.push({ t0: t, t1: t + tFall, p0: p, v0: v, rest: false });
+  const landed = ballisticAt(p, v, tFall, GRAVITY, { x: 0, y: 0, z: 0 });
+  t += tFall;
+  // 4. 樋に落ち着き、排出口へ消える (中央のリフトへ戻る)
+  segments.push({ t0: t, t1: t + DRAIN_TIME, p0: landed, v0: { x: 0, y: 0, z: 0 }, rest: true });
 
-  for (const stint of stints) {
-    const first = stint[0];
-    const p1 = contactPoint(first.midi, radius);
-    const dEntry = entryDuration(p1);
-    const tAppear = first.time - dEntry;
-    appearTimes.push(tAppear);
-    segments.push({ t0: tAppear, t1: first.time, p0: { ...EMITTER }, v0: solveLaunch(EMITTER, p1, dEntry), rest: false, midi: null });
-
-    for (let i = 0; i < stint.length - 1; i++) {
-      const a = stint[i];
-      const b = stint[i + 1];
-      const pa = contactPoint(a.midi, radius);
-      const pb = contactPoint(b.midi, radius);
-      const gap = b.time - a.time;
-      const hop = hopDuration(gap, distance(pa, pb));
-      if (hop < gap) {
-        segments.push({ t0: a.time, t1: b.time - hop, p0: pa, v0: { x: 0, y: 0, z: 0 }, rest: true, midi: a.midi });
-      }
-      segments.push({ t0: b.time - hop, t1: b.time, p0: pa, v0: solveLaunch(pa, pb, hop), rest: false, midi: null });
-    }
-
-    const last = stint[stint.length - 1];
-    const pl = contactPoint(last.midi, radius);
-    if (last.time >= lastNoteTime - 0.2) {
-      // 終止和音: そのまま留まり、響きが消えるのを見届ける
-      segments.push({ t0: last.time, t1: Infinity, p0: pl, v0: { x: 0, y: 0, z: 0 }, rest: true, midi: last.midi });
-      vanishTimes.push(Infinity);
-    } else {
-      // 退場: 少し休んでから吹き抜けへ跳び、底の受け皿へ落ちる
-      const leave = last.time + 0.14;
-      segments.push({ t0: last.time, t1: leave, p0: pl, v0: { x: 0, y: 0, z: 0 }, rest: true, midi: last.midi });
-      const spot = BOWL_SPOTS[kind];
-      const bowl = { x: Math.cos(spot) * 0.12, y: BOWL_Y + radius, z: Math.sin(spot) * 0.12 };
-      const dExit = Math.min(1.1, Math.max(0.55, Math.sqrt((2 * Math.max(0.2, pl.y - bowl.y)) / GRAVITY) + 0.25));
-      segments.push({ t0: leave, t1: leave + dExit, p0: pl, v0: solveLaunch(pl, bowl, dExit), rest: false, midi: null });
-      vanishTimes.push(leave + dExit);
-    }
-  }
-  return { kind, radius, segments, appearTimes, vanishTimes, hits };
+  return { note, midi, radius: R, release, impactIn, impactOut, segments, end: t + DRAIN_TIME };
 }
 
-/**
- * 時刻 t のビー玉の位置を out に書き込む。
- * 見えていない (出番の外) なら false を返す。
- */
-export function marblePosition(path: MarblePath, t: number, out: Vec3, vel?: Vec3): boolean {
-  const segs = path.segments;
-  if (segs.length === 0 || t < segs[0].t0) return false;
-  let lo = 0;
-  let hi = segs.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (segs[mid].t0 <= t) lo = mid;
-    else hi = mid - 1;
-  }
-  const s = segs[lo];
-  if (t > s.t1) return false; // 退場後、次の出番の前
+/** 時刻 t の鉄球の位置。見えていなければ false */
+export function ballPosition(flight: BallFlight, t: number, out: Vec3): boolean {
+  if (t < flight.release || t > flight.end) return false;
+  const segs = flight.segments;
+  let i = 0;
+  while (i < segs.length - 1 && t > segs[i].t1) i++;
+  const s = segs[i];
   if (s.rest) {
-    // バーの上で静止している (音が響いている間)
     out.x = s.p0.x;
     out.y = s.p0.y;
     out.z = s.p0.z;
-    if (vel) vel.x = vel.y = vel.z = 0;
     return true;
   }
-  const tau = t - s.t0;
-  ballisticAt(s.p0, s.v0, tau, GRAVITY, out);
-  if (vel) {
-    vel.x = s.v0.x;
-    vel.y = s.v0.y - GRAVITY * tau;
-    vel.z = s.v0.z;
-  }
+  ballisticAt(s.p0, s.v0, t - s.t0, GRAVITY, out);
   return true;
 }
 
-/** 現在の出番の出現時刻・消滅時刻 (表示の拡大縮小用) */
-export function currentStint(path: MarblePath, t: number): { appear: number; vanish: number } | null {
-  const i = lastIndexAtOrBefore(path.appearTimes, t);
-  if (i < 0) return null;
-  const vanish = path.vanishTimes[i];
-  if (t > vanish) return null;
-  return { appear: path.appearTimes[i], vanish };
+/** 排出口に沈んでいく大きさ (1 → 0) */
+export function ballScale(flight: BallFlight, t: number): number {
+  return 1 - smoothstep(flight.end - DRAIN_TIME * 0.6, flight.end, t);
 }
 
-/* ---------------- 振り子 ---------------- */
+/* ---------------- カム式ハンマー ---------------- */
 
-export interface PendulumPlan {
+export interface HammerPlan {
   hits: number[];
   midi: number;
-  /** 吊り下げ点 (ランタンの真下) */
+  /** 回転軸 (中央の柱に取り付け) */
   pivot: Vec3;
-  /** バーの方向 (水平単位ベクトル) */
+  /** 腕の向き (水平の単位ベクトル) */
   dir: Vec3;
+  /** 軸から槌頭の中心までの長さ */
   length: number;
-  bobRadius: number;
-  /** 打撃時の振れ角 */
-  hitAngle: number;
-  /** 振り幅 */
-  amplitude: number;
-  lowerStart: number;
-  lowerEnd: number;
-  raiseStart: number;
-  raiseEnd: number;
+  headRadius: number;
+  /** カムが持ち上げる角度 */
+  liftAngle: number;
+  /** 持ち上げた角度から自由落下してバーに届くまでの時間 */
+  fallTime: number;
+  /** 使わないときに柱に沿って畳んでおく角度 */
+  stowAngle: number;
+  deployStart: number;
+  deployEnd: number;
+  retractStart: number;
+  retractEnd: number;
 }
 
-export interface PendulumState {
-  visible: boolean;
-  /** ランタンから錘までの長さ */
-  length: number;
-  angle: number;
-}
+export const HAMMER_PIVOT_R = 0.17;
 
-const LOWER_TIME = 2.4;
-const RAISE_TIME = 2.2;
-
-export function planPendulum(hitNotes: NoteEvent[]): PendulumPlan | null {
+export function planHammer(hitNotes: NoteEvent[]): HammerPlan | null {
   if (hitNotes.length === 0) return null;
   const midi = hitNotes[0].midi;
-  const bobRadius = 0.1;
-  const a = barAngle(midi);
-  const dir = { x: Math.cos(a), y: 0, z: Math.sin(a) };
-  const pivot = { x: 0, y: EMITTER.y - 0.12, z: 0 };
-  const horiz = barTipR(midi) - bobRadius - 0.005;
-  const vert = pivot.y - barY(midi);
+  const headRadius = 0.055;
+  const dir = radialDir(midi);
+  const length = barCenterR(midi) - HAMMER_PIVOT_R;
+  const pivot = { x: dir.x * HAMMER_PIVOT_R, y: barTopY(midi) + headRadius, z: dir.z * HAMMER_PIVOT_R };
+  const liftAngle = 0.5;
+  // 槌頭は円弧に沿って落ちる。小さな角度では角加速度 ≈ g / ℓ
+  const fallTime = Math.sqrt((2 * liftAngle * length) / GRAVITY);
   const hits = hitNotes.map((n) => n.time);
-  const period = hits.length > 1 ? hits[1] - hits[0] : 1.8;
   const first = hits[0];
   const last = hits[hits.length - 1];
   return {
@@ -257,62 +193,50 @@ export function planPendulum(hitNotes: NoteEvent[]): PendulumPlan | null {
     midi,
     pivot,
     dir,
-    length: Math.hypot(horiz, vert),
-    bobRadius,
-    hitAngle: Math.atan2(horiz, vert),
-    amplitude: 0.44,
-    lowerStart: first - period - LOWER_TIME,
-    lowerEnd: first - period,
-    raiseStart: last + period,
-    raiseEnd: last + period + RAISE_TIME,
+    length,
+    headRadius,
+    liftAngle,
+    fallTime,
+    stowAngle: 1.45,
+    deployStart: first - 3.4,
+    deployEnd: first - 1.6,
+    retractStart: last + 1.2,
+    retractEnd: last + 3.2,
   };
 }
 
 /**
- * 振り子の状態。打撃の瞬間に角度 hitAngle (バーの先端に触れる角度) に達し、
- * 弾性衝突で跳ね返って次の打撃まで反対側へ振れる。
+ * ハンマーの腕の角度 (0 = 槌頭がバー中央に接する)。
+ * カムがゆっくり持ち上げ、発音の fallTime 秒前に放す。放された槌は重力で
+ * 加速しながら落ち (角度は経過時間の 2 乗で減る)、発音時刻にバーを打つ。
+ * 打撃の直後にカムが捕まえて持ち上げるので、槌がバーの響きを止めることはない。
  */
-export function pendulumState(plan: PendulumPlan, t: number): PendulumState {
-  const { hits, hitAngle, amplitude } = plan;
-  const short = 0.25;
-  if (t < plan.lowerStart || t > plan.raiseEnd) return { visible: false, length: short, angle: 0 };
-  if (t < plan.lowerEnd) {
-    return { visible: true, length: short + (plan.length - short) * smoothstep(plan.lowerStart, plan.lowerEnd, t), angle: 0 };
-  }
-  const period = hits.length > 1 ? hits[1] - hits[0] : 1.8;
+export function hammerAngle(plan: HammerPlan, t: number): number {
+  const { hits, liftAngle: A, fallTime: T, stowAngle } = plan;
   const first = hits[0];
   const last = hits[hits.length - 1];
-  if (t < first) {
-    // 静止から引き戻し、最初の打撃へ
-    const u = (t - plan.lowerEnd) / (first - plan.lowerEnd);
-    const swing = hitAngle - amplitude * Math.sin(Math.PI * (0.5 + 0.5 * u));
-    const blend = smoothstep(0, 0.5, u);
-    return { visible: true, length: plan.length, angle: swing * blend };
-  }
-  if (t <= last) {
-    const i = Math.max(0, lastIndexAtOrBefore(hits, t));
-    const t0 = hits[i];
-    const t1 = i + 1 < hits.length ? hits[i + 1] : t0 + period;
-    const u = (t - t0) / (t1 - t0);
-    return { visible: true, length: plan.length, angle: hitAngle - amplitude * Math.sin(Math.PI * u) };
-  }
-  if (t < plan.raiseStart) {
-    // 最後の打撃の後は大きく振れて静かに止まる
-    const u = (t - last) / (plan.raiseStart - last);
-    const swing = hitAngle - amplitude * Math.sin(Math.PI * Math.min(0.5, u));
-    return { visible: true, length: plan.length, angle: swing * (1 - smoothstep(0.35, 1, u)) };
-  }
-  return {
-    visible: true,
-    length: plan.length - (plan.length - short) * smoothstep(plan.raiseStart, plan.raiseEnd, t),
-    angle: 0,
+  if (t <= plan.deployStart) return stowAngle;
+  if (t < plan.deployEnd) return stowAngle + (A - stowAngle) * smoothstep(plan.deployStart, plan.deployEnd, t);
+  const fall = (tHit: number) => {
+    const u = (t - (tHit - T)) / T;
+    return A * (1 - u * u);
   };
+  if (t < first) return t < first - T ? A : fall(first);
+  if (t >= last) {
+    if (t < plan.retractStart) return A * smoothstep(last, last + 0.6, t);
+    return A + (stowAngle - A) * smoothstep(plan.retractStart, plan.retractEnd, t);
+  }
+  const i = lastIndexAtOrBefore(hits, t);
+  const next = hits[i + 1];
+  if (t >= next - T) return fall(next);
+  return A * smoothstep(hits[i], hits[i] + Math.min(0.6, next - T - hits[i]), t);
 }
 
-export function pendulumBob(plan: PendulumPlan, state: PendulumState, out: Vec3): Vec3 {
-  out.x = plan.pivot.x + plan.dir.x * Math.sin(state.angle) * state.length;
-  out.y = plan.pivot.y - Math.cos(state.angle) * state.length;
-  out.z = plan.pivot.z + plan.dir.z * Math.sin(state.angle) * state.length;
+export function hammerHead(plan: HammerPlan, angle: number, out: Vec3): Vec3 {
+  const h = Math.cos(angle) * plan.length;
+  out.x = plan.pivot.x + plan.dir.x * h;
+  out.y = plan.pivot.y + Math.sin(angle) * plan.length;
+  out.z = plan.pivot.z + plan.dir.z * h;
   return out;
 }
 
@@ -327,8 +251,9 @@ export interface LatticeSegment {
 }
 
 /**
- * 各小節で鳴った音どうしを結ぶ線。曲が進むにつれて塔の内側に糸が張られ、
- * 終止和音のあと、上から見ると楽曲全体の和声が一枚の模様として現れる。
+ * 各小節で続けて鳴った音の打点どうしを結ぶ光の糸。曲が進むにつれて張られていき、
+ * 終止和音のあと真上から見ると、楽曲全体の和声が一枚の模様として現れる。
+ * (装置の部品ではなく、音の関係を示す光の演出)
  */
 export function buildLattice(notes: readonly NoteEvent[]): LatticeSegment[] {
   const byBar = new Map<number, NoteEvent[]>();
@@ -357,37 +282,26 @@ export function buildLattice(notes: readonly NoteEvent[]): LatticeSegment[] {
 /* ---------------- 全体 ---------------- */
 
 export interface Choreography {
-  marbles: MarblePath[];
-  pendulum: PendulumPlan | null;
+  balls: BallFlight[];
+  hammer: HammerPlan | null;
   lattice: LatticeSegment[];
-  /** ランタンからビー玉が出る時刻 (光の演出) */
-  emissions: number[];
+  /** 管ごとの鉄球の放出時刻 (爪の開閉と、管の中の球の繰り下がり) */
+  releasesByMidi: Map<number, number[]>;
 }
 
 export function buildChoreography(notes: readonly NoteEvent[]): Choreography {
-  const lastNoteTime = notes.reduce((m, n) => Math.max(m, n.time), 0);
-  const byPerformer = new Map<Performer, NoteEvent[]>();
+  const balls: BallFlight[] = [];
+  const hammerNotes: NoteEvent[] = [];
   for (const n of notes) {
-    const p = performerOf(n);
-    const list = byPerformer.get(p) ?? [];
-    list.push(n);
-    byPerformer.set(p, list);
+    if (performerOf(n) === 'hammer') hammerNotes.push(n);
+    else balls.push(buildBallFlight(n));
   }
-  const marbles: MarblePath[] = [];
-  for (const kind of MARBLE_KINDS) {
-    const hits = byPerformer.get(kind);
-    if (hits && hits.length) marbles.push(buildPath(kind, hits, lastNoteTime));
+  balls.sort((a, b) => a.release - b.release);
+  const releasesByMidi = new Map<number, number[]>();
+  for (const b of balls) {
+    const list = releasesByMidi.get(b.midi) ?? [];
+    list.push(b.release);
+    releasesByMidi.set(b.midi, list);
   }
-  const emissions = marbles.flatMap((m) => m.appearTimes).sort((a, b) => a - b);
-  return {
-    marbles,
-    pendulum: planPendulum(byPerformer.get('pendulum') ?? []),
-    lattice: buildLattice(notes),
-    emissions,
-  };
-}
-
-/** バー上面の高さ (テスト用) */
-export function barTopY(midi: number): number {
-  return barY(midi) + BAR_THICKNESS / 2;
+  return { balls, hammer: planHammer(hammerNotes), lattice: buildLattice(notes), releasesByMidi };
 }

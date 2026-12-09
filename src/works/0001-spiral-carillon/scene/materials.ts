@@ -1,4 +1,4 @@
-import { Color, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import { pitchHue, register } from '../layout';
 
 /** 作品全体で共有する素材。真鍮・暗い木・ガラスの 3 種を基調にする */
@@ -8,6 +8,19 @@ export function createMaterials() {
     darkBrass: new MeshStandardMaterial({ color: 0x8a6a34, metalness: 1, roughness: 0.42 }),
     wood: new MeshStandardMaterial({ color: 0x2e1c13, metalness: 0, roughness: 0.55 }),
     felt: new MeshStandardMaterial({ color: 0x5b1f22, metalness: 0, roughness: 0.95 }),
+    /** 鉄球 (磨いた鋼) */
+    steel: new MeshStandardMaterial({ color: 0xd9dde4, metalness: 1, roughness: 0.14 }),
+    /** 装置全体を覆うガラスケース (ごく淡く) */
+    casing: new MeshPhysicalMaterial({
+      color: 0xe8f0ff,
+      metalness: 0,
+      roughness: 0.02,
+      clearcoat: 1,
+      transparent: true,
+      opacity: 0.06,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
     glass: new MeshPhysicalMaterial({
       color: 0xd8ecff,
       metalness: 0,

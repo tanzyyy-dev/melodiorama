@@ -2,141 +2,136 @@ import {
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
+  TorusGeometry,
   TubeGeometry,
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { mulberry32 } from '../../../core/math';
-import { EMITTER } from '../layout';
+import { ANGLE0, BAR_END_R, CROWN_Y, PLINTH_TOP, STEP_ANGLE } from '../layout';
 import type { Materials } from './materials';
-import { PLINTH_TOP } from './tower';
 
-// カメラが回り込まない方角に置き、演奏の邪魔をしない
-export const LIFT_ANGLE = 5.8;
-const LIFT_R = 1.95;
-const LIFT_BOTTOM = 0.05;
-const LIFT_TOP = EMITTER.y + 0.3;
-const SCREW_R = 0.06;
-const SCREW_PITCH = 0.22;
-const COUNT = 16;
+export const COLUMN_R = 0.12;
+/** リフトの頂上 (ここから球は 4 本の樋を転がり下りて冠の輪へ入る) */
+export const LIFT_TOP = CROWN_Y + 0.4;
+const SCREW_R = 0.07;
+const SCREW_PITCH = 0.2;
+const SPOKES = 4;
+const BALL_R = 0.05;
 
 /**
- * 塔の横に立つ螺旋揚水機 (アルキメデスのねじ)。受け皿に戻ったビー玉を
- * ランタンへ運び上げる、装置の「循環」を見せるための仕掛け。
- * 回転量は装置の稼働量 (machine) で決まり、一時停止中は止まる。
+ * 中央のリフト (アルキメデスのねじ)。樋に集まった鉄球を頂上まで運び上げる。
+ * 装置の中で球を「上へ」運ぶのはこのリフトだけで、ゼンマイの力で回る。
+ * 頂上から冠の輪までは、下り勾配の樋を重力で転がる。
  */
 export class Lift {
   readonly group = new Group();
+  readonly lanternMaterial: MeshStandardMaterial;
   private readonly screw: Mesh;
-  private readonly marbles: InstancedMesh;
-  private readonly chute: CatmullRomCurve3;
+  private readonly balls: InstancedMesh;
+  private readonly spokes: CatmullRomCurve3[] = [];
   private readonly geometries: BufferGeometry[] = [];
-  private readonly ownMaterials: MeshStandardMaterial[] = [];
-  private readonly base = new Vector3();
   private readonly m = new Matrix4();
   private readonly v = new Vector3();
 
   constructor(mats: Materials) {
-    const c = Math.cos(LIFT_ANGLE);
-    const s = Math.sin(LIFT_ANGLE);
-    this.base.set(c * LIFT_R, 0, s * LIFT_R);
-    const height = LIFT_TOP - LIFT_BOTTOM;
-
-    const tube = new Mesh(this.add(new CylinderGeometry(0.12, 0.12, height, 32, 1, true)), mats.glass);
-    tube.position.set(this.base.x, LIFT_BOTTOM + height / 2, this.base.z);
-    tube.material.side = DoubleSide;
+    const add = <T extends BufferGeometry>(g: T) => (this.geometries.push(g), g);
+    const height = LIFT_TOP - PLINTH_TOP;
+    const tube = new Mesh(add(new CylinderGeometry(COLUMN_R, COLUMN_R, height, 32, 1, true)), mats.glass);
+    tube.position.y = PLINTH_TOP + height / 2;
     this.group.add(tube);
-    for (const y of [LIFT_BOTTOM + 0.02, LIFT_TOP]) {
-      const band = new Mesh(this.add(new CylinderGeometry(0.135, 0.135, 0.05, 32)), mats.brass);
-      band.position.set(this.base.x, y, this.base.z);
+    for (const y of [PLINTH_TOP + 0.03, LIFT_TOP]) {
+      const band = new Mesh(add(new CylinderGeometry(COLUMN_R + 0.015, COLUMN_R + 0.015, 0.05, 32)), mats.brass);
+      band.position.y = y;
       this.group.add(band);
     }
-    const foot = new Mesh(this.add(new CylinderGeometry(0.22, 0.28, 0.08, 32)), mats.wood);
-    foot.position.set(this.base.x, 0.04, this.base.z);
-    this.group.add(foot);
-
-    // ねじ本体
     const pts: Vector3[] = [];
     const turns = height / SCREW_PITCH;
     for (let i = 0; i <= turns * 24; i++) {
       const a = (i / 24) * Math.PI * 2;
-      pts.push(new Vector3(Math.cos(a) * SCREW_R, LIFT_BOTTOM + (i / 24) * SCREW_PITCH, Math.sin(a) * SCREW_R));
+      pts.push(new Vector3(Math.cos(a) * SCREW_R, PLINTH_TOP + (i / 24) * SCREW_PITCH, Math.sin(a) * SCREW_R));
     }
-    this.screw = new Mesh(this.add(new TubeGeometry(new CatmullRomCurve3(pts), Math.ceil(turns * 24), 0.012, 6, false)), mats.brass);
-    this.screw.position.set(this.base.x, 0, this.base.z);
+    this.screw = new Mesh(add(new TubeGeometry(new CatmullRomCurve3(pts), Math.ceil(turns * 24), 0.012, 6, false)), mats.brass);
     this.group.add(this.screw);
-    const axle = new Mesh(this.add(new CylinderGeometry(0.014, 0.014, height, 8)), mats.darkBrass);
-    axle.position.set(this.base.x, LIFT_BOTTOM + height / 2, this.base.z);
+    const axle = new Mesh(add(new CylinderGeometry(0.016, 0.016, height, 8)), mats.darkBrass);
+    axle.position.y = PLINTH_TOP + height / 2;
     this.group.add(axle);
 
-    // 頂上からランタンへのとい
-    const top = new Vector3(this.base.x, LIFT_TOP, this.base.z);
-    const lantern = new Vector3(EMITTER.x, EMITTER.y + 0.2, EMITTER.z);
-    const mid = top.clone().lerp(lantern, 0.5).setY(LIFT_TOP + 0.45);
-    this.chute = new CatmullRomCurve3([top, top.clone().lerp(mid, 0.5).setY(LIFT_TOP + 0.35), mid, lantern]);
-    const chuteMesh = new Mesh(this.add(new TubeGeometry(this.chute, 64, 0.05, 10, false)), mats.glass);
-    this.group.add(chuteMesh);
-    const rail = new Mesh(this.add(new TubeGeometry(this.chute, 64, 0.012, 6, false)), mats.brass);
-    rail.position.y = -0.05;
-    this.group.add(rail);
-
-    // 台座の受け皿からリフトの足元へ (床下の通路の入口)
-    const inlet = new Mesh(this.add(new CylinderGeometry(0.06, 0.06, LIFT_R - 1.6, 12)), mats.darkBrass);
-    inlet.rotation.set(0, -LIFT_ANGLE, Math.PI / 2);
-    inlet.position.set(c * (LIFT_R + 1.6) * 0.5, PLINTH_TOP * 0.35, s * (LIFT_R + 1.6) * 0.5);
-    this.group.add(inlet);
-
-    const rand = mulberry32(5);
-    const palette = [0xffd27a, 0xc27448, 0xcbeaff, 0xe0d6ff];
-    const geo = this.add(new SphereGeometry(0.05, 16, 10));
-    const mat = new MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.25 });
-    this.ownMaterials.push(mat);
-    this.marbles = new InstancedMesh(geo, mat, COUNT);
-    for (let i = 0; i < COUNT; i++) {
-      this.marbles.setColorAt(i, new Color(palette[Math.floor(rand() * palette.length)]));
+    // 頂上から冠の輪への下り樋 (すべてのバーと管より上を通る)
+    for (let i = 0; i < SPOKES; i++) {
+      const a = ANGLE0 + STEP_ANGLE * (0.5 + i * 12);
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const curve = new CatmullRomCurve3([
+        new Vector3(c * COLUMN_R, LIFT_TOP - 0.02, s * COLUMN_R),
+        new Vector3(c * 0.6, LIFT_TOP - 0.13, s * 0.6),
+        new Vector3(c * (BAR_END_R - 0.05), CROWN_Y + 0.06, s * (BAR_END_R - 0.05)),
+      ]);
+      this.spokes.push(curve);
+      const chute = new Mesh(add(new TubeGeometry(curve, 32, 0.016, 6, false)), mats.brass);
+      chute.position.y = -BALL_R - 0.01;
+      this.group.add(chute);
     }
-    this.group.add(this.marbles);
+
+    // 頂上のランタン (装置を照らす灯り)
+    this.lanternMaterial = new MeshStandardMaterial({
+      color: 0xfff1d6,
+      emissive: new Color(0xffc477),
+      emissiveIntensity: 0.6,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const globe = new Mesh(add(new SphereGeometry(0.15, 32, 24)), this.lanternMaterial);
+    globe.position.y = LIFT_TOP + 0.2;
+    this.group.add(globe);
+    const cap = new Mesh(add(new CylinderGeometry(0.08, 0.13, 0.09, 24)), mats.brass);
+    cap.position.y = LIFT_TOP + 0.38;
+    this.group.add(cap);
+    const collar = new Mesh(add(new TorusGeometry(0.11, 0.02, 10, 32)), mats.darkBrass);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = LIFT_TOP + 0.06;
+    this.group.add(collar);
+
+    this.balls = new InstancedMesh(add(new SphereGeometry(BALL_R, 16, 10)), mats.steel, 48);
+    this.group.add(this.balls);
     this.update(0);
   }
 
-  private add<T extends BufferGeometry>(g: T): T {
-    this.geometries.push(g);
-    return g;
-  }
-
-  /** machine: 装置の累積稼働量 (秒) */
+  /** machine: 装置の累積稼働量 (秒)。一時停止中は進まない */
   update(machine: number): void {
-    const climb = machine * 0.32; // 上昇速度 (単位/秒)
+    const climb = machine * 0.36;
     this.screw.rotation.y = -(climb / SCREW_PITCH) * Math.PI * 2;
-    const height = LIFT_TOP - LIFT_BOTTOM;
-    const chuteLen = 2.2;
-    const total = height + chuteLen;
-    for (let i = 0; i < COUNT; i++) {
-      const d = (((climb + (i / COUNT) * total) % total) + total) % total;
-      if (d < height) {
-        // ねじ山に押されて、向きを変えずにまっすぐ昇る
-        const a = LIFT_ANGLE;
-        this.v.set(this.base.x + Math.cos(a) * SCREW_R, LIFT_BOTTOM + d + 0.05, this.base.z + Math.sin(a) * SCREW_R);
-      } else {
-        this.chute.getPointAt(Math.min(1, (d - height) / chuteLen), this.v);
-      }
-      this.m.makeTranslation(this.v.x, this.v.y, this.v.z);
-      this.marbles.setMatrixAt(i, this.m);
+    const height = LIFT_TOP - PLINTH_TOP;
+    let k = 0;
+    // ねじ山に押されて、向きを変えずにまっすぐ昇る
+    const gap = 0.16;
+    for (let d = ((climb % gap) + gap) % gap; d < height - 0.05 && k < 36; d += gap) {
+      this.m.makeTranslation(SCREW_R * 0.3, PLINTH_TOP + d + 0.03, 0);
+      this.balls.setMatrixAt(k++, this.m);
     }
-    this.marbles.instanceMatrix.needsUpdate = true;
+    // 下り樋を転がる球
+    const roll = machine * 0.5;
+    for (let i = 0; i < SPOKES; i++) {
+      for (let j = 0; j < 2; j++) {
+        const u = (((roll + i * 0.37 + j * 0.5) % 1) + 1) % 1;
+        this.spokes[i].getPointAt(u, this.v);
+        this.m.makeTranslation(this.v.x, this.v.y, this.v.z);
+        this.balls.setMatrixAt(k++, this.m);
+      }
+    }
+    this.balls.count = k;
+    this.balls.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
     for (const g of this.geometries) g.dispose();
-    for (const m of this.ownMaterials) m.dispose();
-    this.marbles.dispose();
+    this.lanternMaterial.dispose();
+    this.balls.dispose();
   }
 }
-
