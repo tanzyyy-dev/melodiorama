@@ -50,6 +50,10 @@ body {
   cursor: pointer;
 }
 
+.stage:focus {
+  outline: none;
+}
+
 .stage canvas {
   display: block;
 }

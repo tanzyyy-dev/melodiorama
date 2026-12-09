@@ -21,6 +21,8 @@ export interface AppOptions {
   qualityOverride: QualityLevel | null;
   /** 検証用: 指定した音楽時刻の静止画を描く (音は鳴らさない) */
   previewTime: number | null;
+  /** 検証用: 最初の再生をこの音楽時刻から始める */
+  startFrom: number | null;
 }
 
 interface Elements {
@@ -55,7 +57,8 @@ export class App {
   private frozenTime = 0;
   private autoPaused = false;
   private creditsShown = false;
-  private captionTimer = 0;
+  private firstPlay = true;
+  private captionVisible = false;
   private statusTimer = 0;
   private reducedMotion: boolean;
   private readonly motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,6 +86,13 @@ export class App {
     this.el.gateTagline.textContent = meta.tagline;
     this.el.creditsTitle.textContent = meta.title;
     this.el.creditsPiece.textContent = `${meta.piece} — ${meta.composer}`;
+    const em = document.createElement('em');
+    em.textContent = meta.piece;
+    this.el.caption.append(em, ` · ${meta.composer}`);
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const again = this.el.credits.querySelector('.credits__again');
+      if (again) again.textContent = 'Click to play again';
+    }
 
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const level = estimateQuality({
@@ -214,17 +224,9 @@ export class App {
     this.creditsShown = false;
     this.el.credits.classList.remove('is-visible');
     this.el.credits.hidden = true;
-    this.transport.start(this.work.startTime);
-    const meta = this.work.meta;
-    window.clearTimeout(this.captionTimer);
-    this.captionTimer = window.setTimeout(() => {
-      this.el.caption.innerHTML = '';
-      const em = document.createElement('em');
-      em.textContent = meta.piece;
-      this.el.caption.append(em, ` · ${meta.composer}`);
-      this.el.caption.classList.add('is-visible');
-      this.captionTimer = window.setTimeout(() => this.el.caption.classList.remove('is-visible'), 7000);
-    }, 4200);
+    const from = this.firstPlay && this.options.startFrom !== null ? this.options.startFrom : this.work.startTime;
+    this.firstPlay = false;
+    this.transport.start(from);
     this.startLoop();
   }
 
@@ -354,6 +356,13 @@ export class App {
     stage.resize();
     const t = this.currentTime();
     if (this.state !== 'paused') this.ambientTime += Math.min(dtMs, 100) / 1000;
+
+    // 曲名は演奏が始まってしばらくの間だけ控えめに表示する (音楽時刻基準)
+    const showCaption = this.state === 'playing' && t > 0.3 && t < 8;
+    if (showCaption !== this.captionVisible) {
+      this.captionVisible = showCaption;
+      this.el.caption.classList.toggle('is-visible', showCaption);
+    }
 
     if (this.state === 'playing') {
       if (!this.creditsShown && t >= work.creditsTime) {

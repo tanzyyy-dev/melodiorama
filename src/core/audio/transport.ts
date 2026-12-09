@@ -101,7 +101,9 @@ export class Transport {
   now(perfNow: number = performance.now()): number {
     const ctx = this.engine.ctx;
     let contextTime = ctx.currentTime;
-    const ts = typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
+    // OfflineAudioContext やテスト用の偽物にも対応するため、機能の有無で判定する
+    const rt = ctx as Partial<AudioContext>;
+    const ts = typeof rt.getOutputTimestamp === 'function' ? rt.getOutputTimestamp.call(ctx) : null;
     if (ts && ts.contextTime !== undefined && ts.performanceTime !== undefined && ts.contextTime > 0) {
       let ext = 0;
       if (ctx.state === 'running') {
@@ -110,7 +112,7 @@ export class Transport {
       }
       contextTime = ts.contextTime + ext;
     } else {
-      const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+      const latency = (rt.outputLatency || 0) + (rt.baseLatency || 0);
       contextTime = Math.max(0, contextTime - latency);
     }
     const t = this.toMusicTime(contextTime);

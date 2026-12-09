@@ -1,6 +1,8 @@
 import { createReverbImpulse, type ReverbOptions } from './reverb';
 
 export interface AudioEngineOptions {
+  /** 既存のコンテキストを使う (品質検証で OfflineAudioContext に書き出すときなど) */
+  context?: AudioContext | OfflineAudioContext;
   /** 残響に送る量 (0..1) */
   reverbWet?: number;
   reverb?: Partial<ReverbOptions>;
@@ -36,7 +38,7 @@ type IOSNavigator = Navigator & { audioSession?: { type: string } };
  * ・一時停止は AudioContext 自体の suspend で行うため、音と映像の時計が同時に止まる
  */
 export class AudioEngine {
-  readonly ctx: AudioContext;
+  readonly ctx: AudioContext | OfflineAudioContext;
   private readonly dryBus: GainNode;
   private readonly reverbSend: GainNode;
   private readonly convolver: ConvolverNode;
@@ -59,7 +61,7 @@ export class AudioEngine {
     }
     // 'playback' は遅延よりも安定性と省電力を優先する指定。
     // すべての発音を先行予約し、映像は出力時刻で合わせるので遅延は問題にならない。
-    this.ctx = new AudioContext({ latencyHint: 'playback' });
+    this.ctx = options.context ?? new AudioContext({ latencyHint: 'playback' });
     const ctx = this.ctx;
 
     this.dryBus = ctx.createGain();
@@ -80,7 +82,7 @@ export class AudioEngine {
     this.compressor.release.value = 0.25;
 
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = 1.08;
     this.muteGain = ctx.createGain();
 
     this.dryBus.connect(this.compressor);
@@ -105,11 +107,11 @@ export class AudioEngine {
   }
 
   async resume(): Promise<void> {
-    if (this.ctx.state !== 'running') await this.ctx.resume();
+    if (this.ctx instanceof AudioContext && this.ctx.state !== 'running') await this.ctx.resume();
   }
 
   async suspend(): Promise<void> {
-    if (this.ctx.state === 'running') await this.ctx.suspend();
+    if (this.ctx instanceof AudioContext && this.ctx.state === 'running') await this.ctx.suspend();
   }
 
   setMuted(muted: boolean): void {
@@ -197,7 +199,7 @@ export class AudioEngine {
     if (this.disposed) return;
     this.disposed = true;
     this.stopAll();
-    await this.ctx.close();
+    if (this.ctx instanceof AudioContext) await this.ctx.close();
   }
 }
 

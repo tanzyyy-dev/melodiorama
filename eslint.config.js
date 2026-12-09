@@ -6,8 +6,9 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Node と、page.evaluate 内のブラウザコードが混在するため未定義変数の検査はしない
     files: ['scripts/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly', setTimeout: 'readonly' } },
+    rules: { 'no-undef': 'off' },
   },
   {
     rules: {

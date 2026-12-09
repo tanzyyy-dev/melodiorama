@@ -1,0 +1,70 @@
+// 音質の検証: 作品の音を OfflineAudioContext で最初から最後まで書き出し、
+// ピーク・クリッピング・音量の推移を調べる。WAV も保存できる。
+//
+//   npm run dev  (別ターミナル)
+//   node scripts/render-audio.mjs http://localhost:5173/melodiorama/ out.wav
+import { writeFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const base = process.argv[2] ?? 'http://localhost:5173/melodiorama/';
+const out = process.argv[3] ?? null;
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.goto(`${base}?id=0001&preview=0`);
+const result = await page.evaluate(async (root) => {
+  const { AudioEngine } = await import(`${root}src/core/audio/engine.ts`);
+  const inst = await import(`${root}src/works/0001-spiral-carillon/instrument.ts`);
+  const { buildPreludeScore } = await import(`${root}src/works/0001-spiral-carillon/score.ts`);
+  const score = buildPreludeScore();
+  const notes = score.timeline.notes;
+  const sr = 48000;
+  const pre = 4.5;
+  const seconds = pre + score.timeline.lastNoteTime + 9;
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr);
+  const bank = await inst.renderSampleBank(notes.map((n) => n.midi), sr);
+  const engine = new AudioEngine({ context: ctx, reverbWet: 0.3 });
+  const cues = inst.createCues(engine, bank, notes);
+  for (const c of cues) c.play(c.time + pre);
+  const t0 = performance.now();
+  const buf = await ctx.startRendering();
+  const renderMs = performance.now() - t0;
+  const L = buf.getChannelData(0);
+  const R = buf.getChannelData(1);
+  let peak = 0;
+  let clipped = 0;
+  for (let i = 0; i < L.length; i++) {
+    const a = Math.max(Math.abs(L[i]), Math.abs(R[i]));
+    if (a > peak) peak = a;
+    if (a >= 0.999) clipped++;
+  }
+  // 1 秒ごとの RMS (dBFS)
+  const rmsDb = [];
+  for (let s = 0; s + sr <= L.length; s += sr) {
+    let sum = 0;
+    for (let i = s; i < s + sr; i++) sum += (L[i] * L[i] + R[i] * R[i]) / 2;
+    rmsDb.push(Math.round(10 * Math.log10(sum / sr + 1e-12) * 10) / 10);
+  }
+  // 16bit WAV
+  const n = L.length;
+  const wav = new DataView(new ArrayBuffer(44 + n * 4));
+  const w = (o, s) => [...s].forEach((ch, i) => wav.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); wav.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt ');
+  wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 2, true);
+  wav.setUint32(24, sr, true); wav.setUint32(28, sr * 4, true); wav.setUint16(32, 4, true); wav.setUint16(34, 16, true);
+  w(36, 'data'); wav.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) {
+    wav.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+    wav.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+  }
+  const bytes = new Uint8Array(wav.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { seconds, renderMs, notes: notes.length, peak, clipped, rmsDb, wav: btoa(bin) };
+}, new URL(base).pathname);
+await browser.close();
+const { wav, ...stats } = result;
+console.log(JSON.stringify({ ...stats, rmsDb: stats.rmsDb.join(' ') }, null, 1));
+if (out) {
+  writeFileSync(out, Buffer.from(wav, 'base64'));
+  console.log('wrote', out);
+}

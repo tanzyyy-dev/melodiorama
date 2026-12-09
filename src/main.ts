@@ -24,9 +24,11 @@ async function main(): Promise<void> {
   const qualityOverride = q === '0' || q === '1' || q === '2' ? (Number(q) as QualityLevel) : null;
   const p = params.get('preview');
   const previewTime = p !== null && p !== '' && Number.isFinite(Number(p)) ? Number(p) : null;
+  const f = params.get('from');
+  const startFrom = f !== null && f !== '' && Number.isFinite(Number(f)) ? Number(f) : null;
 
   const module = await entry.load();
-  const app = new App({ qualityOverride, previewTime });
+  const app = new App({ qualityOverride, previewTime, startFrom });
   (window as unknown as { __melodiorama: App }).__melodiorama = app;
   await app.init(module);
 }

@@ -1,0 +1,201 @@
+// ブラウザでの動作確認 (Playwright)。
+//
+//   npm run build
+//   npm run test:e2e                # vite preview を起動して検証
+//   npm run test:e2e -- --url=http://localhost:5173/melodiorama/   # 既存のサーバーに対して検証
+//   npm run test:e2e -- --browser=webkit                             # Safari 系エンジンで検証
+//
+// 必要なブラウザ: `npx playwright install chromium` (webkit も使う場合は webkit)
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { chromium, webkit } from 'playwright-core';
+
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, '').split('=');
+    return [k, v ?? 'true'];
+  }),
+);
+const browserName = args.browser ?? 'chromium';
+const shotsDir = args.shots ?? 'test-results/e2e';
+mkdirSync(shotsDir, { recursive: true });
+
+let server = null;
+let base = args.url;
+if (!base) {
+  const port = 4317;
+  server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'pipe' });
+  base = `http://localhost:${port}/melodiorama/`;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('vite preview did not start')), 20000);
+    server.stdout.on('data', (d) => {
+      if (String(d).includes(String(port))) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+  });
+}
+
+const launcher = browserName === 'webkit' ? webkit : chromium;
+const browser = await launcher.launch({
+  args: browserName === 'chromium' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'] : [],
+});
+
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? '✔' : '✘'} ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+/** 既知の無害なログ (ソフトウェア描画環境固有の性能警告) */
+const IGNORED = [/GPU stall due to ReadPixels/, /GL Driver Message/];
+
+async function openPage(viewport, path) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: viewport.width < viewport.height });
+  const page = await context.newPage();
+  const problems = [];
+  page.on('console', (m) => {
+    if ((m.type() === 'error' || m.type() === 'warning') && !IGNORED.some((r) => r.test(m.text()))) problems.push(`${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`));
+  await page.goto(new URL(path, base).toString());
+  return { context, page, problems };
+}
+
+const diag = (page) => page.evaluate(() => window.__melodiorama.diagnostics());
+const waitState = (page, state, timeout = 30000) =>
+  page.waitForFunction((s) => document.documentElement.dataset.state === s, state, { timeout });
+
+try {
+  // 1. 通常の URL: ランダム選択 → URL に作品 ID が書き込まれる
+  {
+    const { context, page, problems } = await openPage({ width: 390, height: 844 }, './');
+    await waitState(page, 'ready');
+    check('random selection writes a bookmarkable id', new URL(page.url()).searchParams.get('id') === '0001', page.url());
+    const gateVisible = await page.isVisible('#gate');
+    check('start gate is shown before playback', gateVisible);
+    const noPlayerUi = await page.evaluate(() => document.querySelectorAll('input[type=range], progress, audio[controls], video[controls]').length === 0);
+    check('no conventional player controls in the DOM', noPlayerUi);
+    const scroll = await page.evaluate(() => ({ h: document.scrollingElement.scrollHeight, w: document.scrollingElement.scrollWidth, ih: innerHeight, iw: innerWidth }));
+    check('no unintended scrolling', scroll.h <= scroll.ih && scroll.w <= scroll.iw, JSON.stringify(scroll));
+
+    // 2. 画面全体のタップで開始
+    await page.mouse.click(195, 400);
+    await waitState(page, 'playing', 5000);
+    await page.waitForTimeout(800);
+    const d0 = await diag(page);
+    check('tap starts the audio clock', d0.audioState === 'running', JSON.stringify(d0));
+    await page.waitForTimeout(3000);
+    const d1 = await diag(page);
+    const advanced = d1.musicTime - d0.musicTime;
+    check('music time follows wall time (frame-rate independent)', Math.abs(advanced - 3) < 0.35, `advanced ${advanced.toFixed(3)}s in 3s`);
+    check('gate is hidden after start', !(await page.isVisible('#gate')));
+
+    // 3. タップで一時停止 / 再開 (音と動きの停止手段)
+    await page.mouse.click(195, 400);
+    await waitState(page, 'paused', 3000);
+    const p0 = (await diag(page)).musicTime;
+    await page.waitForTimeout(1000);
+    const p1 = await diag(page);
+    check('tap pauses sound and motion', p1.musicTime === p0 && p1.audioState === 'suspended', JSON.stringify(p1));
+    await page.keyboard.press('Space');
+    await waitState(page, 'playing', 3000);
+    await page.waitForTimeout(500);
+    const r1 = await diag(page);
+    check('Space resumes from the same position', r1.musicTime > p0 && r1.musicTime - p0 < 1.0, `${p0.toFixed(2)} → ${r1.musicTime.toFixed(2)}`);
+    await page.keyboard.press('m');
+    const statusText = await page.textContent('#status');
+    check('M toggles sound off', /Sound off/.test(statusText ?? ''), statusText ?? '');
+    await page.keyboard.press('m');
+
+    // 4. 画面の回転・リサイズ
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(400);
+    const canvas = await page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      return { cw: c.clientWidth, ch: c.clientHeight, iw: innerWidth, ih: innerHeight };
+    });
+    check('canvas follows rotation', canvas.cw === canvas.iw && canvas.ch === canvas.ih, JSON.stringify(canvas));
+    await page.screenshot({ path: `${shotsDir}/rotated-landscape.png` });
+
+    // 5. 裏に回ったら一時停止し、戻ったら同期を回復する
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(600);
+    const h = await diag(page);
+    check('hidden tab pauses audio', h.state === 'paused' && h.audioState === 'suspended', JSON.stringify(h));
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitState(page, 'playing', 3000);
+    const v = await diag(page);
+    check('returning tab resumes in sync', Math.abs(v.musicTime - h.musicTime) < 0.6, `${h.musicTime.toFixed(2)} → ${v.musicTime.toFixed(2)}`);
+    check('no console errors or warnings during playback', problems.length === 0, problems.join(' | '));
+    await context.close();
+  }
+
+  // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
+  {
+    const { context, page, problems } = await openPage({ width: 1280, height: 720 }, './?id=0001&from=126');
+    await waitState(page, 'ready');
+    await page.keyboard.press('Enter');
+    await waitState(page, 'playing', 5000);
+    await waitState(page, 'ended', 30000);
+    const credits = await page.isVisible('#credits');
+    check('credits appear at the end', credits);
+    await page.waitForTimeout(2500);
+    const e = await diag(page);
+    check('voices are released after the end', e.activeVoices === 0, JSON.stringify(e));
+    await page.screenshot({ path: `${shotsDir}/ended.png` });
+    await page.mouse.click(640, 300);
+    await waitState(page, 'playing', 5000);
+    await page.waitForTimeout(1500);
+    const again = await diag(page);
+    check('tap after the end plays again from the start', again.musicTime < 0 && again.musicTime > -4.5, JSON.stringify(again));
+    check('no console errors around ending and replay', problems.length === 0, problems.join(' | '));
+    await context.close();
+  }
+
+  // 7. 不正な作品 ID
+  {
+    const { context, page, problems } = await openPage({ width: 820, height: 1180 }, './?id=9999');
+    await waitState(page, 'ready');
+    check('unknown id falls back to a registered work', new URL(page.url()).searchParams.get('id') === '0001', page.url());
+    check('unknown id causes no errors', problems.length === 0, problems.join(' | '));
+    await context.close();
+  }
+
+  // 8. 端末ごとの構図 (静止画)
+  const viewports = {
+    'phone-portrait': { width: 390, height: 844 },
+    'phone-landscape': { width: 844, height: 390 },
+    'tablet-portrait': { width: 820, height: 1180 },
+    'tablet-landscape': { width: 1180, height: 820 },
+    desktop: { width: 1440, height: 900 },
+  };
+  for (const [name, vp] of Object.entries(viewports)) {
+    for (const t of [-4.2, 30, 95, 131]) {
+      const { context, page, problems } = await openPage(vp, `./?id=0001&preview=${t}`);
+      await waitState(page, 'preview');
+      await page.waitForTimeout(1800);
+      await page.screenshot({ path: `${shotsDir}/${name}-t${t}.png` });
+      if (problems.length) check(`${name} t=${t} renders without errors`, false, problems.join(' | '));
+      await context.close();
+    }
+    check(`${name} renders all sampled moments`, true);
+  }
+} catch (err) {
+  check('e2e run completed', false, String(err));
+} finally {
+  await browser.close();
+  server?.kill();
+}
+
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed (${browserName})`);
+process.exit(failed.length ? 1 : 0);
