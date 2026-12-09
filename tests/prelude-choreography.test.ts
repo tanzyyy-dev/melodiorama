@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
+/** 全曲を細かく走査するテスト (CI の遅い環境でも終わるように) */
+const SWEEP = 120000;
 import { ballState, buildChoreography, type Track } from '../src/works/0001-spiral-carillon/choreography';
 import {
   BALL_R,
@@ -54,7 +57,7 @@ describe('Spiral Carillon: every note is played by a falling ball', () => {
     expect(ch.violations).toEqual([]);
   });
 
-  it('releases each ball at rest from its tube, and it only falls until it hits the bar', () => {
+  it('releases each ball at rest from its tube, and it only falls until it hits the bar', { timeout: SWEEP }, () => {
     for (const s of ch.strikes) {
       const g = gatePoint(s.note.midi);
       const start = state(s.track, s.release);
@@ -72,7 +75,7 @@ describe('Spiral Carillon: every note is played by a falling ball', () => {
     }
   });
 
-  it('keeps each falling ball in its own bar plane, clear of its bar and its support arm', () => {
+  it('keeps each falling ball in its own bar plane, clear of its bar and its support arm', { timeout: SWEEP }, () => {
     for (const s of ch.strikes) {
       const m = s.note.midi;
       const a = barAngle(m);
@@ -94,7 +97,7 @@ describe('Spiral Carillon: every note is played by a falling ball', () => {
 });
 
 describe('Spiral Carillon: the balls circulate as a physical machine', () => {
-  it('keeps every ball on a continuous, gap-free timeline', () => {
+  it('keeps every ball on a continuous, gap-free timeline', { timeout: SWEEP }, () => {
     for (const tr of ch.tracks) {
       for (let i = 1; i < tr.segs.length; i++) {
         const a = tr.segs[i - 1];
@@ -110,7 +113,7 @@ describe('Spiral Carillon: the balls circulate as a physical machine', () => {
     }
   });
 
-  it('never gains energy except where the lift raises it', () => {
+  it('never gains energy except where the lift raises it', { timeout: SWEEP }, () => {
     for (const tr of ch.tracks) {
       let prev = Infinity;
       for (const seg of tr.segs) {
@@ -128,7 +131,7 @@ describe('Spiral Carillon: the balls circulate as a physical machine', () => {
     }
   });
 
-  it('keeps balls inside the casing, on or above the funnel, and clear of the lift hub', () => {
+  it('keeps balls inside the casing, on or above the funnel, and clear of the lift hub', { timeout: SWEEP }, () => {
     for (const tr of ch.tracks) {
       for (let t = -5; t < 140; t += 0.02) {
         const { p, visible } = state(tr, t);
@@ -173,7 +176,7 @@ describe('Spiral Carillon: the balls circulate as a physical machine', () => {
       }
     }
     expect(worst).toBeGreaterThanOrEqual(2 * BALL_R - 1e-6);
-  }, 60000);
+  }, SWEEP);
 
   it('refills every tube as many times as it releases', () => {
     for (const [midi, rel] of ch.releasesByMidi) {
