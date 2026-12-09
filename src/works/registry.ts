@@ -1,0 +1,21 @@
+import type { WorkModule } from '../core/work';
+
+/**
+ * 公開作品の一覧。
+ * ・id は 4 桁の数字。一度公開した id は変更・再利用しない。
+ * ・load は動的 import にして、選ばれた作品だけを読み込む。
+ * 新しい作品は末尾に追加する (docs/WORK_CREATION_GUIDE.md 参照)。
+ */
+export interface WorkEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly load: () => Promise<WorkModule>;
+}
+
+export const WORKS: readonly WorkEntry[] = [
+  {
+    id: '0001',
+    title: 'Spiral Carillon',
+    load: () => import('./0001-spiral-carillon/index').then((m) => m.default),
+  },
+];

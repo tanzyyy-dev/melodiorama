@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05060b" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Melodiorama — Music in motion. Mechanical music machines that play beautiful public-domain music in your browser." />
+    <meta property="og:title" content="Melodiorama" />
+    <meta property="og:description" content="Music in motion." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305060b'/%3E%3Cpath d='M32 10c-9 0-14 5-14 9s5 7 14 7 14 3 14 7-5 8-14 8-14 3-14 7 5 7 14 7' fill='none' stroke='%23d2ac58' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='10' r='4' fill='%23ffd27a'/%3E%3C/svg%3E" />
+    <title>Melodiorama</title>
+  </head>
+  <body>
+    <main id="stage" class="stage" aria-label="Melodiorama — an animated music machine"></main>
+
+    <button id="gate" class="gate" type="button" aria-describedby="gate-hint" disabled>
+      <span class="gate__inner">
+        <span class="gate__brand">Melodiorama</span>
+        <span class="gate__motto">Music in motion.</span>
+        <span id="gate-tagline" class="gate__tagline"></span>
+        <span id="gate-hint" class="gate__hint">Preparing the machine…</span>
+      </span>
+    </button>
+
+    <p id="caption" class="caption" aria-live="polite"></p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section id="credits" class="credits" hidden aria-labelledby="credits-title">
+      <h1 id="credits-title" class="credits__title"></h1>
+      <p id="credits-piece" class="credits__piece"></p>
+      <p class="credits__again">Tap to play again</p>
+      <a class="credits__about" href="https://github.com/tanzyyy-dev/melodiorama#readme" target="_blank" rel="noopener">About Melodiorama</a>
+    </section>
+
+    <div id="veil" class="veil" aria-hidden="true"></div>
+
+    <noscript><p class="noscript">Melodiorama needs JavaScript to play.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
