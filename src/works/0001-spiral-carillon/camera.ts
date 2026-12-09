@@ -1,8 +1,11 @@
 import { PerspectiveCamera } from 'three';
 import { fitDistance, landscapeness, splineAt, visibleHeight } from '../../core/render/framing';
 import type { NoteEvent } from '../../core/timeline/types';
-import { barAngle, contactPoint } from './layout';
+import { contactPoint } from './layout';
 import { KEY_ANGLE } from './scene/tower';
+
+/** 装置全体 (台座からランプまで) の高さの中央 */
+const FRAME_MID = 3.4;
 
 export interface Shot {
   at: number;
@@ -81,7 +84,7 @@ export class CameraRig {
     // 縦長: 塔の幅に合わせる / 横長: 高さに合わせて少し寄る
     const base = fitDistance({
       width: 3.6 - 0.35 * (1 - land),
-      height: 6.0 - 1.4 * land,
+      height: 6.5 - 1.5 * land,
       depth: 1.5,
       fovDeg: cam.fov,
       aspect,
@@ -89,7 +92,7 @@ export class CameraRig {
     const dist = base * distMul;
     // 画面に塔の全高が収まらないときだけ、演奏している高さを追いかける
     const visH = visibleHeight(dist - 1.5, cam.fov);
-    const need = Math.min(1, Math.max(0, (6.8 - visH) / 2.6));
+    const need = Math.min(1, Math.max(0, (7.2 - visH) / 2.6));
     const activity = this.activityAt(t);
     const targetY = FRAME_MID + (activity - FRAME_MID) * follow * need;
 
@@ -107,12 +110,4 @@ export class CameraRig {
     const u = (t - ts[i]) / 0.25;
     return this.activityY[i] + (this.activityY[i + 1] - this.activityY[i]) * Math.min(1, Math.max(0, u));
   }
-}
-
-/** 装置全体 (台座からランタンまで) の高さの中央 */
-const FRAME_MID = 3.2;
-
-/** 第 24〜31 小節でハンマーの振りを真横から見る方位 */
-export function hammerProfileAzimuth(midi: number): number {
-  return barAngle(midi) - Math.PI / 2;
 }
