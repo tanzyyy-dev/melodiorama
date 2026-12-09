@@ -120,4 +120,4 @@ docs/                       設計・制作ルール・権利情報
 
 楽曲はいずれもパブリックドメインです（詳細は [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)）。
 同梱している第三者ソフトウェアのライセンスは [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt) にあります。
-本リポジトリのソースコード自体のライセンスは未設定です（設定されるまでは著作権者が権利を留保します）。
+本リポジトリのソースコードは [MIT License](LICENSE) で公開しています。

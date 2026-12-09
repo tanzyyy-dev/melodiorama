@@ -4,7 +4,7 @@
   "private": true,
   "description": "Melodiorama — Music in motion. 音楽と機械仕掛けの演奏装置を鑑賞するWebアート作品",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tanzyyy-dev/melodiorama.git"
