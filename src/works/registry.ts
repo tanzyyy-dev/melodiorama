@@ -53,4 +53,9 @@ export const WORKS: readonly WorkEntry[] = [
     title: 'Facet Engine',
     load: () => import('./0008-facet-engine/index').then((m) => m.default),
   },
+  {
+    id: '0009',
+    title: 'Sakura Automata',
+    load: () => import('./0009-sakura-automata/index').then((m) => m.default),
+  },
 ];
