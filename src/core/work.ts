@@ -23,6 +23,11 @@ export interface WorkMeta {
   readonly pieceNote: string;
   /** 開始前に表示する一言 */
   readonly tagline: string;
+  /**
+   * 開始の案内に使う動詞句 ("Tap to …" / "Click to …" に続く)。
+   * 省略時は "wind the machine"
+   */
+  readonly startAction?: string;
 }
 
 export interface WorkSetupContext {

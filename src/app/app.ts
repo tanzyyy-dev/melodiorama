@@ -138,7 +138,8 @@ export class App {
     document.documentElement.dataset.state = 'ready';
     this.el.gate.disabled = false;
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    this.el.gateHint.textContent = finePointer ? 'Click to wind the machine' : 'Tap to wind the machine';
+    const action = work.meta.startAction ?? 'wind the machine';
+    this.el.gateHint.textContent = `${finePointer ? 'Click' : 'Tap'} to ${action}`;
     this.el.gate.focus({ preventScroll: true });
   }
 

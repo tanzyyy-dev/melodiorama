@@ -42,6 +42,9 @@ const browser = await launcher.launch({
   args: browserName === 'chromium' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'] : [],
 });
 
+/** 登録済みの作品 ID (src/works/registry.ts と同じ) */
+const WORK_IDS = ['0001', '0002'];
+
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -73,7 +76,7 @@ try {
   {
     const { context, page, problems } = await openPage({ width: 390, height: 844 }, './');
     await waitState(page, 'ready');
-    check('random selection writes a bookmarkable id', new URL(page.url()).searchParams.get('id') === '0001', page.url());
+    check('random selection writes a bookmarkable id', WORK_IDS.includes(new URL(page.url()).searchParams.get('id')), page.url());
     const gateVisible = await page.isVisible('#gate');
     check('start gate is shown before playback', gateVisible);
     const noPlayerUi = await page.evaluate(() => document.querySelectorAll('input[type=range], progress, audio[controls], video[controls]').length === 0);
@@ -140,24 +143,24 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  {
-    const { context, page, problems } = await openPage({ width: 1280, height: 720 }, './?id=0001&from=126');
+  for (const [id, from] of [['0001', 126], ['0002', 204]]) {
+    const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
     await waitState(page, 'playing', 5000);
     await waitState(page, 'ended', 30000);
     const credits = await page.isVisible('#credits');
-    check('credits appear at the end', credits);
+    check(`${id}: credits appear at the end`, credits);
     await page.waitForTimeout(2500);
     const e = await diag(page);
-    check('voices are released after the end', e.activeVoices === 0, JSON.stringify(e));
-    await page.screenshot({ path: `${shotsDir}/ended.png` });
+    check(`${id}: voices are released after the end`, e.activeVoices === 0, JSON.stringify(e));
+    await page.screenshot({ path: `${shotsDir}/ended-${id}.png` });
     await page.mouse.click(640, 300);
     await waitState(page, 'playing', 5000);
     await page.waitForTimeout(1500);
     const again = await diag(page);
-    check('tap after the end plays again from the start', again.musicTime < 0 && again.musicTime > -4.5, JSON.stringify(again));
-    check('no console errors around ending and replay', problems.length === 0, problems.join(' | '));
+    check(`${id}: tap after the end plays again from the start`, again.musicTime < 0 && again.musicTime > -4.6, JSON.stringify(again));
+    check(`${id}: no console errors around ending and replay`, problems.length === 0, problems.join(' | '));
     await context.close();
   }
 
@@ -165,7 +168,7 @@ try {
   {
     const { context, page, problems } = await openPage({ width: 820, height: 1180 }, './?id=9999');
     await waitState(page, 'ready');
-    check('unknown id falls back to a registered work', new URL(page.url()).searchParams.get('id') === '0001', page.url());
+    check('unknown id falls back to a registered work', WORK_IDS.includes(new URL(page.url()).searchParams.get('id')), page.url());
     check('unknown id causes no errors', problems.length === 0, problems.join(' | '));
     await context.close();
   }
@@ -178,16 +181,23 @@ try {
     'tablet-landscape': { width: 1180, height: 820 },
     desktop: { width: 1440, height: 900 },
   };
-  for (const [name, vp] of Object.entries(viewports)) {
-    for (const t of [-4.2, 30, 95, 131]) {
-      const { context, page, problems } = await openPage(vp, `./?id=0001&preview=${t}`);
-      await waitState(page, 'preview');
-      await page.waitForTimeout(1800);
-      await page.screenshot({ path: `${shotsDir}/${name}-t${t}.png` });
-      if (problems.length) check(`${name} t=${t} renders without errors`, false, problems.join(' | '));
-      await context.close();
+  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214] };
+  for (const [id, times] of Object.entries(moments)) {
+    for (const [name, vp] of Object.entries(viewports)) {
+      let ok = true;
+      for (const t of times) {
+        const { context, page, problems } = await openPage(vp, `./?id=${id}&preview=${t}`);
+        await waitState(page, 'preview');
+        await page.waitForTimeout(1800);
+        await page.screenshot({ path: `${shotsDir}/${id}-${name}-t${t}.png` });
+        if (problems.length) {
+          ok = false;
+          check(`${id} ${name} t=${t} renders without errors`, false, problems.join(' | '));
+        }
+        await context.close();
+      }
+      if (ok) check(`${id} ${name} renders all sampled moments`, true);
     }
-    check(`${name} renders all sampled moments`, true);
   }
 } catch (err) {
   check('e2e run completed', false, String(err));

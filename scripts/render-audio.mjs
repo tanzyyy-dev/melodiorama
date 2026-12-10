@@ -2,28 +2,46 @@
 // ピーク・クリッピング・音量の推移を調べる。WAV も保存できる。
 //
 //   npm run dev  (別ターミナル)
-//   node scripts/render-audio.mjs http://localhost:5173/melodiorama/ out.wav
+//   node scripts/render-audio.mjs http://localhost:5173/melodiorama/ out.wav [作品ID (既定 0001)]
+//   (WAV を保存しない場合は out.wav の代わりに - を指定)
 import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const base = process.argv[2] ?? 'http://localhost:5173/melodiorama/';
-const out = process.argv[3] ?? null;
+const out = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : null;
+const id = process.argv[4] ?? '0001';
 const browser = await chromium.launch();
 const page = await browser.newPage();
-await page.goto(`${base}?id=0001&preview=0`);
-const result = await page.evaluate(async (root) => {
+await page.goto(`${base}?id=${id}&preview=0`);
+const result = await page.evaluate(async ([root, id]) => {
   const { AudioEngine } = await import(`${root}src/core/audio/engine.ts`);
-  const inst = await import(`${root}src/works/0001-spiral-carillon/instrument.ts`);
-  const { buildPreludeScore } = await import(`${root}src/works/0001-spiral-carillon/score.ts`);
-  const score = buildPreludeScore();
-  const notes = score.timeline.notes;
   const sr = 48000;
   const pre = 4.5;
-  const seconds = pre + score.timeline.lastNoteTime + 9;
+  let notes;
+  let seconds;
+  let makeCues;
+  if (id === '0002') {
+    const inst = await import(`${root}src/works/0002-lantern-lake/instrument.ts`);
+    const { buildGymnopedieScore } = await import(`${root}src/works/0002-lantern-lake/score.ts`);
+    const { buildChoreography } = await import(`${root}src/works/0002-lantern-lake/choreography.ts`);
+    const score = buildGymnopedieScore();
+    notes = score.timeline.notes;
+    seconds = pre + score.timeline.lastNoteTime + 12;
+    const bank = await inst.renderSampleBank(notes);
+    const lanterns = buildChoreography(notes).lanterns;
+    makeCues = (engine) => inst.createCues(engine, bank, notes, lanterns);
+  } else {
+    const inst = await import(`${root}src/works/0001-spiral-carillon/instrument.ts`);
+    const { buildPreludeScore } = await import(`${root}src/works/0001-spiral-carillon/score.ts`);
+    const score = buildPreludeScore();
+    notes = score.timeline.notes;
+    seconds = pre + score.timeline.lastNoteTime + 9;
+    const bank = await inst.renderSampleBank(notes.map((n) => n.midi), sr);
+    makeCues = (engine) => inst.createCues(engine, bank, notes);
+  }
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr);
-  const bank = await inst.renderSampleBank(notes.map((n) => n.midi), sr);
   const engine = new AudioEngine({ context: ctx, reverbWet: 0.3 });
-  const cues = inst.createCues(engine, bank, notes);
+  const cues = makeCues(engine);
   for (const c of cues) c.play(c.time + pre);
   const t0 = performance.now();
   const buf = await ctx.startRendering();
@@ -60,7 +78,7 @@ const result = await page.evaluate(async (root) => {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return { seconds, renderMs, notes: notes.length, peak, clipped, rmsDb, wav: btoa(bin) };
-}, new URL(base).pathname);
+}, [new URL(base).pathname, id]);
 await browser.close();
 const { wav, ...stats } = result;
 console.log(JSON.stringify({ ...stats, rmsDb: stats.rmsDb.join(' ') }, null, 1));
