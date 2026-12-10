@@ -58,4 +58,9 @@ export const WORKS: readonly WorkEntry[] = [
     title: 'Sakura Automata',
     load: () => import('./0009-sakura-automata/index').then((m) => m.default),
   },
+  {
+    id: '0010',
+    title: 'Toybox Parade',
+    load: () => import('./0010-toybox-parade/index').then((m) => m.default),
+  },
 ];
