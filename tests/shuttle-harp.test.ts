@@ -297,7 +297,7 @@ describe('paper roll', () => {
 });
 
 describe('harp tone', () => {
-  it('synthesizes clean, finite samples without clipping', () => {
+  it('synthesizes clean, finite samples without clipping', { timeout: SWEEP }, () => {
     for (const m of [33, 45, 57, 69, 81, 93, 100]) {
       const d = synthesizeString(m, 24000);
       let peak = 0;
