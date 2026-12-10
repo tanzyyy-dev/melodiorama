@@ -45,13 +45,13 @@ export class CameraRig {
     cam.fov = 48 - 10 * land;
     cam.aspect = aspect;
     const at = (k: keyof CameraRig['series']) => splineAt(this.times, this.series[k], t);
-    const az = reducedMotion ? 0.15 : at('az');
+    const az = reducedMotion ? -0.15 : at('az');
     const el = reducedMotion ? 0.2 : at('el');
     const distMul = reducedMotion ? 1.0 : at('dist');
-    const lookY = reducedMotion ? 1.9 : at('lookY');
+    const lookY = reducedMotion ? 2.3 : at('lookY');
     const focus = reducedMotion ? 0 : Math.min(1, Math.max(0, at('focus')));
-    // 縦長: 台座の幅に合わせる / 横長: 星までの高さに合わせる
-    const base = fitDistance({ width: 5.2, height: 4.3, depth: 2.4, fovDeg: cam.fov, aspect });
+    // 縦長: ガラス球の幅に合わせる / 横長: 煙突までの高さに合わせる
+    const base = fitDistance({ width: 6.1, height: 5.3, depth: 3.0, fovDeg: cam.fov, aspect });
     // 寄るショットは縦長画面ほど基準距離が遠いので、少し強めに寄せる
     const dist = base * distMul * (1 - 0.25 * focus * (1 - land));
     this.target.set(this.combPoint.x * focus, lookY, this.combPoint.z * focus);

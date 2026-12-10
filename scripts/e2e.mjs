@@ -145,7 +145,7 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of [['0001', 126], ['0002', 204], ['0003', 88]]) {
+  for (const [id, from] of [['0001', 126], ['0002', 204], ['0003', 96]]) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
@@ -183,7 +183,7 @@ try {
     'tablet-landscape': { width: 1180, height: 820 },
     desktop: { width: 1440, height: 900 },
   };
-  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214], '0003': [-7.2, 12, 33.6, 99] };
+  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214], '0003': [-7.2, 12, 33.6, 64, 104] };
   for (const [id, times] of Object.entries(moments)) {
     for (const [name, vp] of Object.entries(viewports)) {
       let ok = true;
