@@ -4,6 +4,9 @@
 //   npm run test:e2e                # vite preview を起動して検証
 //   npm run test:e2e -- --url=http://localhost:5173/melodiorama/   # 既存のサーバーに対して検証
 //   npm run test:e2e -- --browser=webkit                             # Safari 系エンジンで検証
+//   npm run test:e2e -- --works=0006                                 # 作品ごとの検証を指定の作品だけに絞る
+//     (作品を 1 つ追加しただけで共通部分を変えていないときは、追加した作品だけを検証すればよい。
+//      共通の流れ (開始・一時停止・回転など) はその作品で確かめる)
 //
 // 必要なブラウザ: `npx playwright install chromium` (webkit も使う場合は webkit)
 import { spawn } from 'node:child_process';
@@ -43,9 +46,13 @@ const browser = await launcher.launch({
 });
 
 /** 登録済みの作品 ID (src/works/registry.ts と同じ) */
-const WORK_IDS = ['0001', '0002', '0003', '0004', '0005'];
+const WORK_IDS = ['0001', '0002', '0003', '0004', '0005', '0006'];
 /** 各作品の開始時刻 (meta.startTime。開始時刻 0 は最初の音) */
-const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5, '0005': -4.5 };
+const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5, '0005': -4.5, '0006': -4 };
+/** 作品ごとの検証の対象 (--works=0005,0006 で絞り込む。省略時は全作品) */
+const TARGETS = args.works ? args.works.split(',') : WORK_IDS;
+for (const id of TARGETS) if (!WORK_IDS.includes(id)) throw new Error(`Unknown work id: ${id}`);
+const only = (list) => list.filter(([id]) => TARGETS.includes(id));
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -76,9 +83,15 @@ const waitState = (page, state, timeout = 30000) =>
 try {
   // 1. 通常の URL: ランダム選択 → URL に作品 ID が書き込まれる
   {
-    const { context, page, problems } = await openPage({ width: 390, height: 844 }, './');
+    const random = await openPage({ width: 390, height: 844 }, './');
+    await waitState(random.page, 'ready');
+    check('random selection writes a bookmarkable id', WORK_IDS.includes(new URL(random.page.url()).searchParams.get('id')), random.page.url());
+    await random.context.close();
+  }
+  // 以降の開始・一時停止・回転などの流れは、検証対象の最初の作品で確かめる
+  {
+    const { context, page, problems } = await openPage({ width: 390, height: 844 }, `./?id=${TARGETS[0]}`);
     await waitState(page, 'ready');
-    check('random selection writes a bookmarkable id', WORK_IDS.includes(new URL(page.url()).searchParams.get('id')), page.url());
     const gateVisible = await page.isVisible('#gate');
     check('start gate is shown before playback', gateVisible);
     const noPlayerUi = await page.evaluate(() => document.querySelectorAll('input[type=range], progress, audio[controls], video[controls]').length === 0);
@@ -145,7 +158,7 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of [['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110]]) {
+  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155]])) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
@@ -183,8 +196,15 @@ try {
     'tablet-landscape': { width: 1180, height: 820 },
     desktop: { width: 1440, height: 900 },
   };
-  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214], '0003': [-7.2, 12, 33.6, 64, 104], '0004': [-5, 20, 60, 80, 129.5], '0005': [-4.5, 3, 12.8, 27.4, 60, 118] };
-  for (const [id, times] of Object.entries(moments)) {
+  const moments = {
+    '0001': [-4.2, 30, 95, 131],
+    '0002': [-4.5, 30, 150, 214],
+    '0003': [-7.2, 12, 33.6, 64, 104],
+    '0004': [-5, 20, 60, 80, 129.5],
+    '0005': [-4.5, 3, 12.8, 27.4, 60, 118],
+    '0006': [-4, 8, 60, 106, 129.5, 150],
+  };
+  for (const [id, times] of only(Object.entries(moments))) {
     for (const [name, vp] of Object.entries(viewports)) {
       let ok = true;
       for (const t of times) {

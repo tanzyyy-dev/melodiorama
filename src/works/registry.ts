@@ -38,4 +38,9 @@ export const WORKS: readonly WorkEntry[] = [
     title: 'Rolling Minuet',
     load: () => import('./0005-rolling-minuet/index').then((m) => m.default),
   },
+  {
+    id: '0006',
+    title: 'Shuttle Harp',
+    load: () => import('./0006-shuttle-harp/index').then((m) => m.default),
+  },
 ];

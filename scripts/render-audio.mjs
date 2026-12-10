@@ -20,7 +20,17 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0005') {
+  if (id === '0006') {
+    const inst = await import(`${root}src/works/0006-shuttle-harp/instrument.ts`);
+    const { buildScore } = await import(`${root}src/works/0006-shuttle-harp/score.ts`);
+    const { planDamping } = await import(`${root}src/works/0006-shuttle-harp/damper.ts`);
+    const score = buildScore();
+    notes = score.notes;
+    const damping = planDamping(score);
+    seconds = pre + notes.reduce((m, n) => Math.max(m, n.time), 0) + inst.TAIL_SECONDS + 3;
+    const bank = await inst.renderSampleBank(notes);
+    makeCues = (engine) => inst.createCues(engine, bank, notes, damping);
+  } else if (id === '0005') {
     const inst = await import(`${root}src/works/0005-rolling-minuet/instrument.ts`);
     const { buildMinuetScore } = await import(`${root}src/works/0005-rolling-minuet/score.ts`);
     const { buildLayout } = await import(`${root}src/works/0005-rolling-minuet/layout.ts`);

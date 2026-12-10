@@ -1,6 +1,6 @@
 # アーキテクチャ
 
-この文書は、作品 0001「Spiral Carillon」・0002「Lantern Lake」・0003「Candle Pyramid」・0004「Glass Reverie」・0005「Rolling Minuet」の実装を根拠に、Melodiorama の構成と設計上の判断を説明します。
+この文書は、作品 0001「Spiral Carillon」・0002「Lantern Lake」・0003「Candle Pyramid」・0004「Glass Reverie」・0005「Rolling Minuet」・0006「Shuttle Harp」の実装を根拠に、Melodiorama の構成と設計上の判断を説明します。
 
 ## 1. システム構成
 
@@ -17,7 +17,7 @@
 ```
 
 - サーバー処理・データベース・外部 API は存在しません。GitHub Pages が `dist/` を配信するだけです。
-- 作品は `src/works/registry.ts` から動的 import され、選ばれた作品のコードだけが読み込まれます（gzip 後、作品 0001 が約 13 kB、0002 が約 13 kB、0003 が約 16 kB、0004 が約 11 kB、0005 が約 16 kB、共通部分と Three.js が約 160 kB）。
+- 作品は `src/works/registry.ts` から動的 import され、選ばれた作品のコードだけが読み込まれます（gzip 後、作品 0001 が約 13 kB、0002 が約 13 kB、0003 が約 16 kB、0004 が約 11 kB、0005 が約 16 kB、0006 が約 17 kB、共通部分と Three.js が約 160 kB）。
 
 ## 2. モジュールと責務
 
@@ -42,6 +42,7 @@
 | 作品 0003（物理的な装置） | `works/0003-candle-pyramid/` | きよしこの夜（3 声部 13 小節 × 3 節）、片持ち梁の櫛歯と点火の音色、ピン円盤の回転角・ピンと歯の割り当て・止め車の解析的な振り付け（`choreography.ts`）、段の歯車とクラッチ・ポンプ（`drive.ts`）、スノードームの雪の循環（`snow.ts`）、ピラミッド・櫛・ガラス球・部屋。設計メモは `DESIGN.md` |
 | 作品 0004（幻想の奏者と物理どおりの楽器） | `works/0004-glass-reverie/` | トロイメライ（反復を展開した 32 小節と弱起）、グラスの寸法と水のかさによる調律（`layout.ts`）、こすりのまとめと妖精の割り当て・飛ぶ道筋（`choreography.ts`）、ループする持続音の音色（`instrument.ts`）、妖精の光で照らすシェーダの共通部分（`scene/fairyLight.ts`）、グラス・水面のさざ波・台・妖精。設計メモは `DESIGN.md` |
 | 作品 0005（物理的な装置・逆算したコース） | `works/0005-rolling-minuet/` | メヌエット ト長調（反復を展開した 64 小節）、反射・放物線・転がる球の式（`physics.ts`、`rail.ts`）、発音時刻から音板の位置と傾き・U ターンのレール・回収樋の仕掛けを逆算するコース（`course.ts`）、8 本のコース・低音・漏斗・リフト・分配レールの配置（`layout.ts`）、部品の形（描画と貫通の検査で共有する `parts.ts`）、球の循環の離散イベント計算（`choreography.ts`）、走っている球を追うカメラ（`camera.ts`）。設計メモは `DESIGN.md` |
+| 作品 0006（物理的な装置・はじく弦） | `works/0006-shuttle-harp/` | 《エリーゼのために》（Mutopia の MIDI から取り出した音符とペダル記号、反復の展開は `score.ts`）、弦の長さ・張力・線密度と音高の関係とレールの到達範囲（`harp.ts`）、8 台のピック台車への音の割り当て（楽譜全体のビーム探索）と動き（`shuttles.ts`）、ペダル記号をフェルトの棒の動きに置き換えるダンパー（`damper.ts`）、弦の振動の見え方（`vibration.ts` と、弦をカメラに向けた帯として描くシェーダー `scene/strings.ts`）、紙の巻物（`scene/roll.ts`）。設計メモは `DESIGN.md` |
 
 ## 3. 音楽と映像の同期方式
 
