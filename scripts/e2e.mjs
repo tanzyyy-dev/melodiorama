@@ -43,9 +43,9 @@ const browser = await launcher.launch({
 });
 
 /** 登録済みの作品 ID (src/works/registry.ts と同じ) */
-const WORK_IDS = ['0001', '0002', '0003', '0004'];
+const WORK_IDS = ['0001', '0002', '0003', '0004', '0005'];
 /** 各作品の開始時刻 (meta.startTime。開始時刻 0 は最初の音) */
-const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5 };
+const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5, '0005': -4.5 };
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -145,7 +145,7 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of [['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140]]) {
+  for (const [id, from] of [['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110]]) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
@@ -183,7 +183,7 @@ try {
     'tablet-landscape': { width: 1180, height: 820 },
     desktop: { width: 1440, height: 900 },
   };
-  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214], '0003': [-7.2, 12, 33.6, 64, 104], '0004': [-5, 20, 60, 80, 129.5] };
+  const moments = { '0001': [-4.2, 30, 95, 131], '0002': [-4.5, 30, 150, 214], '0003': [-7.2, 12, 33.6, 64, 104], '0004': [-5, 20, 60, 80, 129.5], '0005': [-4.5, 3, 12.8, 27.4, 60, 118] };
   for (const [id, times] of Object.entries(moments)) {
     for (const [name, vp] of Object.entries(viewports)) {
       let ok = true;

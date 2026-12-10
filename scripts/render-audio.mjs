@@ -20,7 +20,18 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0004') {
+  if (id === '0005') {
+    const inst = await import(`${root}src/works/0005-rolling-minuet/instrument.ts`);
+    const { buildMinuetScore } = await import(`${root}src/works/0005-rolling-minuet/score.ts`);
+    const { buildLayout } = await import(`${root}src/works/0005-rolling-minuet/layout.ts`);
+    const { buildChoreography } = await import(`${root}src/works/0005-rolling-minuet/choreography.ts`);
+    const score = buildMinuetScore();
+    notes = score.timeline.notes;
+    const choreo = buildChoreography(notes, buildLayout(notes));
+    seconds = pre + score.timeline.lastNoteTime + inst.TAIL_SECONDS + 3;
+    const bank = await inst.renderSampleBank(choreo.strikes);
+    makeCues = (engine) => inst.createCues(engine, bank, choreo.strikes);
+  } else if (id === '0004') {
     const inst = await import(`${root}src/works/0004-glass-reverie/instrument.ts`);
     const { buildTraumereiScore } = await import(`${root}src/works/0004-glass-reverie/score.ts`);
     const { buildLayout } = await import(`${root}src/works/0004-glass-reverie/layout.ts`);
