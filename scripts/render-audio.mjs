@@ -23,7 +23,18 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0007') {
+  if (id === '0008') {
+    const inst = await import(`${root}src/works/0008-facet-engine/instrument.ts`);
+    const { buildScore } = await import(`${root}src/works/0008-facet-engine/score.ts`);
+    const { buildLayout } = await import(`${root}src/works/0008-facet-engine/layout.ts`);
+    const { RING_OUT } = await import(`${root}src/works/0008-facet-engine/motion.ts`);
+    const score = buildScore();
+    notes = score.notes;
+    seconds = pre + score.end + RING_OUT;
+    const bank = inst.renderSampleBank(notes);
+    const { panForPitch } = buildLayout(notes);
+    makeCues = (engine) => inst.createCues(engine, bank, notes, panForPitch);
+  } else if (id === '0007') {
     const inst = await import(`${root}src/works/0007-brass-aviary/instrument.ts`);
     const { buildScore } = await import(`${root}src/works/0007-brass-aviary/score.ts`);
     const { buildPipes } = await import(`${root}src/works/0007-brass-aviary/organ.ts`);

@@ -48,4 +48,9 @@ export const WORKS: readonly WorkEntry[] = [
     title: 'Brass Aviary',
     load: () => import('./0007-brass-aviary/index').then((m) => m.default),
   },
+  {
+    id: '0008',
+    title: 'Facet Engine',
+    load: () => import('./0008-facet-engine/index').then((m) => m.default),
+  },
 ];
