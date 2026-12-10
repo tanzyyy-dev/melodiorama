@@ -88,4 +88,11 @@ export const WORKS: readonly WorkEntry[] = [
     composer: 'Jujin Odajima',
     load: () => import('./0010-toybox-parade/index').then((m) => m.default),
   },
+  {
+    id: '0011',
+    title: 'Fractal Canopy',
+    piece: 'Canon in D',
+    composer: 'Johann Pachelbel',
+    load: () => import('./0011-fractal-canopy/index').then((m) => m.default),
+  },
 ];
