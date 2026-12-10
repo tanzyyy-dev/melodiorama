@@ -158,7 +158,7 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155], ['0007', 208], ['0008', 61]])) {
+  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155], ['0007', 208], ['0008', 136], ['0009', 61]])) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
