@@ -20,7 +20,17 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0002') {
+  if (id === '0003') {
+    const inst = await import(`${root}src/works/0003-candle-pyramid/instrument.ts`);
+    const { buildStilleNachtScore } = await import(`${root}src/works/0003-candle-pyramid/score.ts`);
+    const { buildChoreography } = await import(`${root}src/works/0003-candle-pyramid/choreography.ts`);
+    const score = buildStilleNachtScore();
+    notes = score.timeline.notes;
+    seconds = 7.5 + score.timeline.lastNoteTime + 8;
+    const choreo = buildChoreography(score.verse, notes);
+    const bank = await inst.renderSampleBank(choreo.teeth);
+    makeCues = (engine) => inst.createCues(engine, bank, choreo);
+  } else if (id === '0002') {
     const inst = await import(`${root}src/works/0002-lantern-lake/instrument.ts`);
     const { buildGymnopedieScore } = await import(`${root}src/works/0002-lantern-lake/score.ts`);
     const { buildChoreography } = await import(`${root}src/works/0002-lantern-lake/choreography.ts`);
@@ -42,7 +52,9 @@ const result = await page.evaluate(async ([root, id]) => {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr);
   const engine = new AudioEngine({ context: ctx, reverbWet: 0.3 });
   const cues = makeCues(engine);
-  for (const c of cues) c.play(c.time + pre);
+  // 前奏 (負の時刻) の音も書き出せるよう、作品ごとの前奏の長さだけずらす
+  const lead = id === '0003' ? 7.5 : pre;
+  for (const c of cues) c.play(c.time + lead);
   const t0 = performance.now();
   const buf = await ctx.startRendering();
   const renderMs = performance.now() - t0;
