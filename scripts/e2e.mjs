@@ -46,9 +46,9 @@ const browser = await launcher.launch({
 });
 
 /** 登録済みの作品 ID (src/works/registry.ts と同じ) */
-const WORK_IDS = ['0001', '0002', '0003', '0004', '0005', '0006'];
+const WORK_IDS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007'];
 /** 各作品の開始時刻 (meta.startTime。開始時刻 0 は最初の音) */
-const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5, '0005': -4.5, '0006': -4 };
+const START_TIMES = { '0001': -4.2, '0002': -4.5, '0003': -7.2, '0004': -5, '0005': -4.5, '0006': -4, '0007': -4 };
 /** 作品ごとの検証の対象 (--works=0005,0006 で絞り込む。省略時は全作品) */
 const TARGETS = args.works ? args.works.split(',') : WORK_IDS;
 for (const id of TARGETS) if (!WORK_IDS.includes(id)) throw new Error(`Unknown work id: ${id}`);
@@ -158,7 +158,7 @@ try {
   }
 
   // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155]])) {
+  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155], ['0007', 208]])) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
@@ -203,6 +203,7 @@ try {
     '0004': [-5, 20, 60, 80, 129.5],
     '0005': [-4.5, 3, 12.8, 27.4, 60, 118],
     '0006': [-4, 8, 60, 106, 129.5, 150],
+    '0007': [-4, -1.8, 9.17, 60.89, 124, 188, 216],
   };
   for (const [id, times] of only(Object.entries(moments))) {
     for (const [name, vp] of Object.entries(viewports)) {

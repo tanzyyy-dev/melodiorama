@@ -12,7 +12,10 @@ const out = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : null;
 const id = process.argv[4] ?? '0001';
 const browser = await chromium.launch();
 const page = await browser.newPage();
-await page.goto(`${base}?id=${id}&preview=0`);
+// 描画や Vite の HMR から分離した同一オリジンで音声だけを評価する。
+const harness = new URL('audio-render', base).toString();
+await page.route(harness, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Audio render</title>' }));
+await page.goto(harness);
 const result = await page.evaluate(async ([root, id]) => {
   const { AudioEngine } = await import(`${root}src/core/audio/engine.ts`);
   const sr = 48000;
@@ -20,7 +23,16 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0006') {
+  if (id === '0007') {
+    const inst = await import(`${root}src/works/0007-brass-aviary/instrument.ts`);
+    const { buildScore } = await import(`${root}src/works/0007-brass-aviary/score.ts`);
+    const { buildPipes } = await import(`${root}src/works/0007-brass-aviary/organ.ts`);
+    const score = buildScore();
+    notes = score.notes;
+    seconds = pre + score.end + 6.2;
+    const bank = inst.renderSampleBank(buildPipes(notes));
+    makeCues = (engine) => inst.createCues(engine, bank, notes);
+  } else if (id === '0006') {
     const inst = await import(`${root}src/works/0006-shuttle-harp/instrument.ts`);
     const { buildScore } = await import(`${root}src/works/0006-shuttle-harp/score.ts`);
     const { planDamping } = await import(`${root}src/works/0006-shuttle-harp/damper.ts`);
