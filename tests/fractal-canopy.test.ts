@@ -98,20 +98,24 @@ describe('Fractal Canopy — a self-similar tree tuned by size', () => {
   });
 
   it('keeps every plate clear of every other plate and branch, and above the plinth', () => {
+    const hits: string[] = [];
     for (let i = 0; i < PLATES.length; i++) {
-      for (let j = i + 1; j < PLATES.length; j++) expect(obbOverlap(PLATES[i], PLATES[j], 0.004), `${i} ${j}`).toBe(false);
+      for (let j = i + 1; j < PLATES.length; j++) if (obbOverlap(PLATES[i], PLATES[j], 0.004)) hits.push(`${i} ${j}`);
     }
+    let lowest = Infinity;
     for (const plate of PLATES) {
       for (const b of TREE) {
         if (b === plate.branch) continue;
         for (let s = 0; s <= 1; s += 0.025) {
           const c = along(b.base, b.axis, s * b.length);
-          expect(sphereHitsPlate(c, branchRadius(b, s * b.length), plate)).toBe(false);
+          if (sphereHitsPlate(c, branchRadius(b, s * b.length), plate)) hits.push(`${plate.index} / branch ${b.index}`);
         }
       }
-      for (const end of [-1, 1]) expect(along(plate.center, plate.radial, end * plate.length / 2).y).toBeGreaterThan(PLINTH.h + 0.15);
+      for (const end of [-1, 1]) lowest = Math.min(lowest, along(plate.center, plate.radial, end * plate.length / 2).y);
     }
-  });
+    expect(hits).toEqual([]);
+    expect(lowest).toBeGreaterThan(PLINTH.h + 0.15);
+  }, 20000);
 
   it('lets every hammer swing through its whole lift without touching another plate', () => {
     const top = desiredTop(1);
@@ -235,6 +239,8 @@ function axes(p: Plate) {
 }
 
 function obbOverlap(a: Plate, b: Plate, margin: number): boolean {
+  // 外接球が離れていれば交わらない
+  if (length(sub(b.center, a.center)) > (a.length + a.width + b.length + b.width) / 2 + margin) return false;
   const A = axes(a);
   const B = axes(b);
   const d = sub(b.center, a.center);
@@ -250,8 +256,9 @@ function obbOverlap(a: Plate, b: Plate, margin: number): boolean {
 }
 
 function sphereHitsPlate(c: Vec3, r: number, p: Plate): boolean {
-  const { u, h } = axes(p);
   const d = sub(c, p.center);
+  if (length(d) > r + (p.length + p.width) / 2) return false;
+  const { u, h } = axes(p);
   let dist2 = 0;
   for (let i = 0; i < 3; i++) {
     const x = dot(d, u[i]);
