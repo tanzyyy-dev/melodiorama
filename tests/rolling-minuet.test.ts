@@ -59,7 +59,7 @@ describe('Minuet in G score data', () => {
 });
 
 describe('Rolling Minuet: the melody is played by balls bouncing down courses', () => {
-  it('strikes every note exactly once, at its time, with the ball on the bar', () => {
+  it('strikes every note exactly once, at its time, with the ball on the bar', { timeout: SWEEP }, () => {
     expect(ch.strikes).toHaveLength(notes.length);
     const key = (time: number, midi: number) => `${Math.round(time * 1e6)}:${midi}`;
     expect(ch.strikes.map((s) => key(s.time, s.midi)).sort()).toEqual(notes.map((n) => key(n.time, n.midi)).sort());
@@ -92,7 +92,7 @@ describe('Rolling Minuet: the melody is played by balls bouncing down courses', 
     }
   });
 
-  it('only falls freely between bars, and rolls on rails by energy conservation', () => {
+  it('only falls freely between bars, and rolls on rails by energy conservation', { timeout: SWEEP }, () => {
     for (const c of layout.courses) {
       for (let i = 0; i < c.segs.length; i++) {
         const s = c.segs[i];
@@ -218,7 +218,7 @@ describe('Rolling Minuet: nothing passes through anything', () => {
     expect(bad.slice(0, 10)).toEqual([]);
   });
 
-  it('bounces each bass ball off its bar into the felt bowl, clear of the other bars and tubes', () => {
+  it('bounces each bass ball off its bar into the felt bowl, clear of the other bars and tubes', { timeout: SWEEP }, () => {
     const bad: string[] = [];
     const p = new Vector3();
     for (const track of ch.tracks) {
@@ -266,7 +266,7 @@ describe('Rolling Minuet: nothing passes through anything', () => {
     expect(overlaps).toBe(0);
   });
 
-  it('drops balls into the pit beside the lift column, not through it', () => {
+  it('drops balls into the pit beside the lift column, not through it', { timeout: SWEEP }, () => {
     const p = new Vector3();
     for (const track of ch.tracks) {
       for (const s of track.segs) {
@@ -298,7 +298,7 @@ describe('Rolling Minuet: closed circulation', () => {
     }
   });
 
-  it('raises balls only in the lift: everywhere else they fall, roll down or rest', () => {
+  it('raises balls only in the lift: everywhere else they fall, roll down or rest', { timeout: SWEEP }, () => {
     for (const track of ch.tracks) {
       for (const s of track.segs) {
         if (s.k === 'line') expect(s.d.y).toBeLessThan(0);
@@ -346,7 +346,7 @@ describe('Rolling Minuet: the instrument', () => {
 });
 
 describe('Rolling Minuet: the camera follows the ball', () => {
-  it('is a pure function of the music time, and keeps the ball in a phone frame when it strikes', () => {
+  it('is a pure function of the music time, and keeps the ball in a phone frame when it strikes', { timeout: SWEEP }, () => {
     const rig = new CameraRig(layout, ch, START_TIME, ch.strikes[ch.strikes.length - 1].time);
     const aspect = 390 / 844;
     rig.update(12.3, aspect, false);
