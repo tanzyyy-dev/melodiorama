@@ -26,11 +26,30 @@
     <p id="caption" class="caption" aria-live="polite"></p>
     <p id="status" class="status" role="status" aria-live="polite"></p>
 
+    <nav id="menu" class="menu" hidden aria-label="Playback choices">
+      <button type="button" class="menu__item" data-action="pause">Pause</button>
+      <button type="button" class="menu__item" data-action="next">Another piece</button>
+      <button type="button" class="menu__item" data-action="top">All pieces</button>
+    </nav>
+
     <section id="credits" class="credits" hidden aria-labelledby="credits-title">
       <h1 id="credits-title" class="credits__title"></h1>
       <p id="credits-piece" class="credits__piece"></p>
-      <p class="credits__again">Tap to play again</p>
+      <p id="credits-again" class="credits__again">Tap to choose another piece</p>
+      <p id="credits-next" class="credits__next"></p>
       <a class="credits__about" href="https://github.com/tanzyyy-dev/melodiorama#readme" target="_blank" rel="noopener">About Melodiorama</a>
+    </section>
+
+    <section id="selector" class="selector" hidden aria-labelledby="selector-brand">
+      <header class="selector__head">
+        <h1 id="selector-brand" class="selector__brand">Melodiorama</h1>
+        <p class="selector__motto">Music in motion.</p>
+      </header>
+      <div id="selector-track" class="selector__track" aria-roledescription="carousel" aria-label="Music machines"></div>
+      <button id="selector-prev" class="selector__arrow selector__arrow--prev" type="button" aria-label="Previous machine" tabindex="-1">‹</button>
+      <button id="selector-next" class="selector__arrow selector__arrow--next" type="button" aria-label="Next machine" tabindex="-1">›</button>
+      <p id="selector-hint" class="selector__hint">Swipe to browse · tap to play</p>
+      <p id="selector-live" class="visually-hidden" aria-live="polite"></p>
     </section>
 
     <div id="veil" class="veil" aria-hidden="true"></div>

@@ -89,21 +89,23 @@ export const meta: WorkMeta = {
 ## 8. 作品の登録方法
 
 1. `src/works/NNNN-slug/` を作り、`index.ts` から `WorkModule`（`meta` と `create`）を `export default` する。
-2. `src/works/registry.ts` の `WORKS` の**末尾**に追加する。
+2. `src/works/registry.ts` の `WORKS` の**末尾**に追加する。`piece`・`composer` は作品の `meta` と同じ文字列にする（トップページのセレクタが作品モジュールを読み込まずにカードを描くため。食い違いは `tests/selector.test.ts` が検出する）。
 
 ```ts
-{ id: '0002', title: 'New Work', load: () => import('./0002-new-work/index').then((m) => m.default) },
+{ id: '0002', title: 'New Work', piece: 'Piece', composer: 'Composer', load: () => import('./0002-new-work/index').then((m) => m.default) },
 ```
 
-3. `scripts/e2e.mjs` の `WORK_IDS`・`START_TIMES` と、終盤からの再生（`from`）・構図確認（`moments`）の対象に新しい ID を加える。
-4. `scripts/render-audio.mjs` に、その作品の楽譜と音色を読み込む分岐を加える（第 3 引数で作品 ID を指定して書き出す）。
+3. セレクタのカード絵を作る。`scripts/thumbnails.mjs` の `MOMENTS` に作品らしい時刻を加え、`npm run build` のあと `node scripts/thumbnails.mjs --works=<ID>` で `public/thumbs/<ID>.jpg` を書き出して目視確認する。
+
+4. `scripts/e2e.mjs` の `WORK_IDS`・`START_TIMES` と、終盤からの再生（`from`）・構図確認（`moments`）の対象に新しい ID を加える。
+5. `scripts/render-audio.mjs` に、その作品の楽譜と音色を読み込む分岐を加える（第 3 引数で作品 ID を指定して書き出す）。
 
 アプリ本体（`src/app/`）や既存作品の変更は不要です。共通処理が足りない場合のみ `src/core/` に追加し、既存作品のテストが通ることを確認します。
 
 ## 9. URL の割り当て方法
 
 - 作品 ID は `0001` からの連番。**一度公開した ID は変更・削除・再利用しない**（ブックマークを守るため）。
-- 作品を取り下げる必要がある場合も、ID は欠番として残し、registry からの削除は慎重に判断する（削除すると、その URL はランダムな作品の表示になる）。
+- 作品を取り下げる必要がある場合も、ID は欠番として残し、registry からの削除は慎重に判断する（削除すると、その URL はトップページの表示になる）。
 - `?seed=` は「再現可能なランダム要素」を持つ作品のためにのみ使う。現在の作品は固定なので使っていない。
 
 ## 10. 品質確認方法
@@ -115,7 +117,7 @@ export const meta: WorkMeta = {
 | 音の品質 | `node scripts/render-audio.mjs <URL> out.wav <作品ID>` で全曲を書き出し、ピーク（-3 dBFS 以下目安）、クリッピング 0、1 秒ごとの音量推移に急変がないことを確認し、**ヘッドホンとスマートフォンのスピーカーで通して聴く** |
 | 同期 | 振り付けの単体テスト（打撃時刻の位置）+ 実機で目と耳で確認 |
 | 物理法則 | 物理的な装置では、振り付けの単体テストで寸法と音高・落下・エネルギー・貫通を検証し、スクリーンショットで「ひとりでに上がる物」「宙で止まる物」がないかを目視確認する |
-| ブラウザ動作 | `npm run build && npm run test:e2e`（Chromium）と `--browser=webkit`。開始・一時停止・復帰・終了・再生し直し・不正 ID・回転・コンソールエラーを検証。作品を 1 つ追加しただけで共通部分（`src/core`・アプリ本体・既存作品）を変えていないときは、`--works=<ID>` で追加した作品だけを検証すればよい（開始・一時停止などの共通の流れもその作品で確かめる） |
+| ブラウザ動作 | `npm run build && npm run test:e2e`（Chromium）と `--browser=webkit`。セレクタ（スワイプ・キー操作・ランダム再生）・タップの 3 択・一時停止・復帰・終了・自動で次の作品へ・トップへ戻る・不正 ID・回転・コンソールエラーを検証。作品を 1 つ追加しただけで共通部分（`src/core`・アプリ本体・既存作品）を変えていないときは、`--works=<ID>` で追加した作品だけを検証すればよい（開始・一時停止などの共通の流れもその作品で確かめる） |
 | 構図 | e2e が保存する 5 種類の画面サイズ × 4 時刻のスクリーンショット（`test-results/e2e/`）を目視確認 |
 | 実機 | iPhone / Android の縦横、タブレット、PC。発熱・電池・音の遅延を確認。**確認できなかった項目は未確認として記録する** |
 

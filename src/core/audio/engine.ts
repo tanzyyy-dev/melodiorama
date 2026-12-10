@@ -42,6 +42,8 @@ type IOSNavigator = Navigator & { audioSession?: { type: string } };
  * ・すべての発音は AudioContext の時刻で事前に予約する (描画負荷の影響を受けない)
  * ・一時停止は AudioContext 自体の suspend で行うため、音と映像の時計が同時に止まる
  */
+const MASTER_GAIN = 1.08;
+
 export class AudioEngine {
   readonly ctx: AudioContext | OfflineAudioContext;
   private readonly dryBus: GainNode;
@@ -87,7 +89,7 @@ export class AudioEngine {
     this.compressor.release.value = 0.25;
 
     this.master = ctx.createGain();
-    this.master.gain.value = 1.08;
+    this.master.gain.value = MASTER_GAIN;
     this.muteGain = ctx.createGain();
 
     this.dryBus.connect(this.compressor);
@@ -126,6 +128,23 @@ export class AudioEngine {
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.setTargetAtTime(muted ? 0 : 1, now, 0.05);
+  }
+
+  /** 作品を離れるときに全体の音量を下げる (急に途切れさせない) */
+  fadeOut(seconds: number): void {
+    const now = this.ctx.currentTime;
+    const g = this.master.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.setTargetAtTime(0, now, seconds / 4);
+  }
+
+  /** 次の作品の開始時に音量を戻す */
+  fadeIn(): void {
+    const now = this.ctx.currentTime;
+    const g = this.master.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(MASTER_GAIN, now);
   }
 
   /** バッファを指定時刻に鳴らす */

@@ -5,13 +5,17 @@ import { Stage } from '../core/render/stage';
 import type { WorkInstance, WorkModule } from '../core/work';
 
 /**
- * アプリケーションのライフサイクル。
+ * 1 つの作品の鑑賞のライフサイクル。作品を切り替えるときは Shell が新しい App を作る。
  *
- *   loading ─(作品と音色の準備)→ ready ─(画面をタップ)→ playing ⇄ paused
- *                                                      │
- *                                                      └→ ended ─(タップ)→ playing
+ *   loading ─(作品と音色の準備)→ ready ─(画面をタップ / 自動開始)→ playing ⇄ paused
+ *                                                                 │
+ *                                                                 └→ ended ─(タップ)→ トップへ
+ *                                                                          └(一定時間)→ 次のランダム再生
  *
+ * ・演奏中のタップは音を止めず、「一時停止 / 別の曲 / トップへ」の選択肢を出す。
+ *   一時停止中のタップだけが続きから再生する
  * ・一時停止は AudioContext を止めることで、音と映像を同時に止める
+ * ・AudioContext は Shell が持ち、作品をまたいで使い回す (自動再生制限は最初の操作で一度だけ解除される)
  * ・タブが裏に回ったら自動で一時停止し、戻ったら再開する (同期は音の時計から復元)
  * ・描画ループは必要なときだけ回す (一時停止中・終了後は止めて電池を節約)
  */
@@ -23,7 +27,20 @@ export interface AppOptions {
   previewTime: number | null;
   /** 検証用: 最初の再生をこの音楽時刻から始める */
   startFrom: number | null;
+  /** 準備ができたら開始の案内を出さずに演奏を始める (セレクタや次の作品から来たとき) */
+  autostart: boolean;
+  /** 作品をまたいで共有する音響系。最初の呼び出しはユーザー操作の中で行われる */
+  engine(): AudioEngine;
+  /** トップ (セレクタ) へ戻る */
+  onTop(): void;
+  /** 別の作品をランダムに再生する */
+  onNext(): void;
 }
+
+/** 終了後、何も操作がなければ次の作品へ移るまでの秒数 */
+export const NEXT_DELAY = 12;
+/** 演奏中に出した選択肢を、操作がなければ閉じるまでの時間 */
+const MENU_TIMEOUT = 6000;
 
 interface Elements {
   stage: HTMLElement;
@@ -35,7 +52,29 @@ interface Elements {
   credits: HTMLElement;
   creditsTitle: HTMLElement;
   creditsPiece: HTMLElement;
+  creditsAgain: HTMLElement;
+  creditsNext: HTMLElement;
+  menu: HTMLElement;
   veil: HTMLElement;
+}
+
+/** 前の作品が残した表示 (案内・曲名・終了表示・選択肢) を消す。トップへ戻るときにも使う */
+export function resetWorkUi(): void {
+  const el = (id: string) => $(id);
+  const gate = el('gate') as HTMLButtonElement;
+  gate.hidden = true;
+  gate.disabled = true;
+  gate.classList.remove('is-leaving');
+  el('gate-hint').textContent = 'Preparing…';
+  el('gate-tagline').textContent = '';
+  for (const id of ['caption', 'status', 'credits', 'menu']) {
+    el(id).classList.remove('is-visible');
+  }
+  el('caption').textContent = '';
+  el('status').textContent = '';
+  el('credits').hidden = true;
+  el('credits-next').textContent = '';
+  el('menu').hidden = true;
 }
 
 function $(id: string): HTMLElement {
@@ -60,6 +99,10 @@ export class App {
   private firstPlay = true;
   private captionVisible = false;
   private statusTimer = 0;
+  private menuTimer = 0;
+  private countdownTimer = 0;
+  private countdownLeft = 0;
+  private leaving = false;
   private reducedMotion: boolean;
   private readonly motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly cleanups: (() => void)[] = [];
@@ -75,9 +118,14 @@ export class App {
       credits: $('credits'),
       creditsTitle: $('credits-title'),
       creditsPiece: $('credits-piece'),
+      creditsAgain: $('credits-again'),
+      creditsNext: $('credits-next'),
+      menu: $('menu'),
       veil: $('veil'),
     };
     this.reducedMotion = this.motionQuery.matches;
+    resetWorkUi();
+    this.el.gate.hidden = false;
   }
 
   async init(module: WorkModule): Promise<void> {
@@ -89,10 +137,7 @@ export class App {
     const em = document.createElement('em');
     em.textContent = meta.piece;
     this.el.caption.append(em, ` · ${meta.composer}`);
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      const again = this.el.credits.querySelector('.credits__again');
-      if (again) again.textContent = 'Click to play again';
-    }
+    this.el.creditsAgain.textContent = `${this.finePointer() ? 'Click' : 'Tap'} to choose another piece`;
 
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const level = estimateQuality({
@@ -132,15 +177,24 @@ export class App {
       return;
     }
 
+    if (this.options.autostart) this.el.gate.hidden = true;
     this.startLoop();
     await work.prepareAudio();
+    if (this.disposed) return;
     this.state = 'ready';
     document.documentElement.dataset.state = 'ready';
+    if (this.options.autostart) {
+      this.start();
+      return;
+    }
     this.el.gate.disabled = false;
-    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const action = work.meta.startAction ?? 'wind the machine';
-    this.el.gateHint.textContent = `${finePointer ? 'Click' : 'Tap'} to ${action}`;
+    this.el.gateHint.textContent = `${this.finePointer() ? 'Click' : 'Tap'} to ${action}`;
     this.el.gate.focus({ preventScroll: true });
+  }
+
+  private finePointer(): boolean {
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   }
 
   private fail(message: string): void {
@@ -158,11 +212,24 @@ export class App {
     };
 
     on(this.el.gate, 'click', () => this.start());
-    on(this.el.stage, 'click', () => this.toggle());
+    on(this.el.stage, 'click', () => this.onTap());
     on(this.el.credits, 'click', (e) => {
       if ((e.target as HTMLElement).closest('a')) return;
-      this.replay();
+      this.goTop();
     });
+    on(this.el.menu, 'click', (e) => {
+      const action = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;
+      if (action === 'pause') {
+        this.closeMenu();
+        this.pause(false);
+      } else if (action === 'next') {
+        this.leave(() => this.options.onNext());
+      } else if (action === 'top') {
+        this.goTop();
+      }
+    });
+    on(this.el.menu, 'pointermove', () => this.armMenuTimer());
+    on(this.el.menu, 'focusin', () => this.armMenuTimer());
     on(window, 'keydown', (e) => this.onKey(e as KeyboardEvent));
     on(window, 'resize', () => this.requestFrame());
     on(window, 'orientationchange', () => this.requestFrame());
@@ -177,18 +244,76 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || this.leaving) return;
     const key = e.key.toLowerCase();
     if (this.state === 'ready') return; // 開始ボタンにフォーカスがあるので Enter / Space はボタンが処理する
-    if (key === ' ' || key === 'k' || key === 'enter') {
+    // 選択肢やリンクにフォーカスがあるときの Enter / Space は、そのボタンが処理する
+    const onControl = (e.target as HTMLElement | null)?.closest?.('button, a') && !(e.target as HTMLElement).closest('#gate');
+    if ((key === 'enter' || key === ' ') && onControl) return;
+    if (key === ' ' || key === 'k') {
       e.preventDefault();
-      if (this.state === 'ended') this.replay();
+      if (this.state === 'ended' || this.creditsShown) this.goTop();
+      else this.toggle();
+    } else if (key === 'enter') {
+      e.preventDefault();
+      if (this.state === 'ended' || this.creditsShown) this.goTop();
+      else if (this.state === 'playing') this.openMenu(true);
       else this.toggle();
     } else if (key === 'escape') {
-      if (this.state === 'playing') this.pause(false);
+      if (this.menuOpen) this.closeMenu();
+      else if (this.state === 'playing') this.pause(false);
     } else if (key === 'm') {
       this.toggleMute();
     }
+  }
+
+  /** 画面のタップ: 演奏中は選択肢を出す (音は止めない)。一時停止中は続きから。終了後はトップへ */
+  private onTap(): void {
+    if (this.leaving) return;
+    if (this.state === 'ended' || this.creditsShown) this.goTop();
+    else if (this.state === 'playing') {
+      if (this.menuOpen) this.closeMenu();
+      else this.openMenu(false);
+    } else if (this.state === 'paused') void this.resume();
+  }
+
+  private get menuOpen(): boolean {
+    return !this.el.menu.hidden;
+  }
+
+  private openMenu(focus: boolean): void {
+    const menu = this.el.menu;
+    menu.hidden = false;
+    requestAnimationFrame(() => menu.classList.add('is-visible'));
+    if (focus) menu.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    this.armMenuTimer();
+  }
+
+  private armMenuTimer(): void {
+    window.clearTimeout(this.menuTimer);
+    this.menuTimer = window.setTimeout(() => this.closeMenu(), MENU_TIMEOUT);
+  }
+
+  private closeMenu(): void {
+    window.clearTimeout(this.menuTimer);
+    if (this.el.menu.contains(document.activeElement)) this.el.stage.focus({ preventScroll: true });
+    this.el.menu.classList.remove('is-visible');
+    this.el.menu.hidden = true;
+  }
+
+  private goTop(): void {
+    this.leave(() => this.options.onTop());
+  }
+
+  /** 画面を暗くしてから次の画面へ (音はそのあいだに消える) */
+  private leave(next: () => void): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.closeMenu();
+    this.stopCountdown();
+    this.el.veil.classList.remove('is-clear');
+    this.engine?.fadeOut(0.6);
+    window.setTimeout(next, this.reducedMotion ? 250 : 700);
   }
 
   /** 開始: ユーザー操作の中で AudioContext を作る (自動再生制限への対応) */
@@ -197,18 +322,21 @@ export class App {
     const work = this.work;
     let engine: AudioEngine;
     try {
-      engine = new AudioEngine({ reverbWet: 0.3 });
+      engine = this.options.engine();
     } catch {
       this.fail('This browser cannot play Web Audio.');
       return;
     }
     void engine.resume();
+    engine.fadeIn();
     this.engine = engine;
     this.transport = new Transport(engine, work.createCues(engine));
-    engine.ctx.addEventListener('statechange', () => {
+    const onAudioState = () => {
       // 着信などで OS に止められた場合 (iOS の "interrupted")
       if (this.state === 'playing' && engine.ctx.state !== 'running') this.pause(true);
-    });
+    };
+    engine.ctx.addEventListener('statechange', onAudioState);
+    this.cleanups.push(() => engine.ctx.removeEventListener('statechange', onAudioState));
 
     this.el.gate.classList.add('is-leaving');
     this.el.gate.blur();
@@ -231,21 +359,11 @@ export class App {
     this.startLoop();
   }
 
-  private replay(): void {
-    if (this.state !== 'ended' || !this.engine) return;
-    const engine = this.engine;
-    this.el.veil.classList.remove('is-clear');
-    window.setTimeout(() => {
-      void engine.resume().then(() => {
-        this.play();
-        this.el.veil.classList.add('is-clear');
-      });
-    }, 700);
-  }
-
   private toggle(): void {
-    if (this.state === 'ended') this.replay();
-    else if (this.state === 'playing') this.pause(false);
+    if (this.state === 'playing') {
+      this.closeMenu();
+      this.pause(false);
+    }
     else if (this.state === 'paused') void this.resume();
   }
 
@@ -256,7 +374,8 @@ export class App {
     document.documentElement.dataset.state = 'paused';
     this.autoPaused = auto;
     void this.engine.suspend();
-    this.showStatus(window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Paused — click or press Space to continue' : 'Paused — tap to continue', 0);
+    this.closeMenu();
+    this.showStatus(this.finePointer() ? 'Paused — click or press Space to continue' : 'Paused — tap to continue', 0);
     this.stopLoop();
     this.renderFrame(0);
   }
@@ -288,11 +407,34 @@ export class App {
     if (document.hidden) {
       if (this.state === 'playing') this.pause(true);
       this.stopLoop();
+      this.stopCountdown();
     } else {
       if (this.state === 'paused' && this.autoPaused) void this.resume();
       else this.requestFrame();
       if (this.state === 'ready') this.startLoop();
+      if (this.state === 'ended' && !this.leaving) this.startCountdown();
     }
+  }
+
+  /** 終了後の待ち時間。何も操作がなければ次のランダム再生へ */
+  private startCountdown(): void {
+    this.stopCountdown();
+    this.countdownLeft = NEXT_DELAY;
+    const tick = () => {
+      if (this.countdownLeft <= 0) {
+        this.leave(() => this.options.onNext());
+        return;
+      }
+      this.el.creditsNext.textContent = `Another piece begins in ${this.countdownLeft}`;
+      this.countdownLeft -= 1;
+      this.countdownTimer = window.setTimeout(tick, 1000);
+    };
+    tick();
+  }
+
+  private stopCountdown(): void {
+    window.clearTimeout(this.countdownTimer);
+    this.countdownTimer = 0;
   }
 
   private showStatus(text: string, hideAfterMs: number): void {
@@ -368,6 +510,7 @@ export class App {
     if (this.state === 'playing') {
       if (!this.creditsShown && t >= work.creditsTime) {
         this.creditsShown = true;
+        this.closeMenu();
         this.el.credits.hidden = false;
         requestAnimationFrame(() => this.el.credits.classList.add('is-visible'));
       }
@@ -376,6 +519,8 @@ export class App {
         document.documentElement.dataset.state = 'ended';
         this.frozenTime = work.endTime;
         this.transport?.stop();
+        this.closeMenu();
+        if (!document.hidden) this.startCountdown();
         // 余韻の映像を少し見せてから描画を止める
         window.setTimeout(() => {
           if (this.state === 'ended') this.stopLoop();
@@ -397,6 +542,8 @@ export class App {
   diagnostics() {
     return {
       state: this.state,
+      menu: this.menuOpen,
+      countdown: this.countdownTimer ? this.countdownLeft + 1 : null,
       musicTime: this.currentTime(),
       audioState: this.engine?.state ?? null,
       activeVoices: this.engine?.activeVoices ?? 0,
@@ -404,11 +551,18 @@ export class App {
     };
   }
 
-  async dispose(): Promise<void> {
+  private disposed = false;
+
+  /** 作品の後片付け。音響系 (AudioContext) は Shell が持つので閉じない */
+  dispose(): void {
+    this.disposed = true;
     this.stopLoop();
+    this.stopCountdown();
+    window.clearTimeout(this.statusTimer);
+    window.clearTimeout(this.menuTimer);
     for (const c of this.cleanups) c();
     this.transport?.dispose();
-    await this.engine?.dispose();
+    this.engine?.stopAll();
     this.work?.dispose();
     this.stage?.dispose();
   }

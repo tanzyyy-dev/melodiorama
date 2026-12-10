@@ -226,6 +226,7 @@ Melodiorama で使用するすべての楽曲・楽譜・音源・素材の出�
 | three.js r187 | https://github.com/mrdoob/three.js | MIT License | 問題なし。ビルド時に著作権表示が除去されるため、ライセンス全文を `public/THIRD_PARTY_LICENSES.txt` として配信物に同梱 |
 | Melodiorama のソースコード | 本リポジトリ | MIT License（`LICENSE`） | — |
 | ファビコン | `index.html` にインライン SVG として本プロジェクトで作成 | — | 問題なし |
+| セレクタのカード絵（`public/thumbs/*.jpg`） | 各作品の描画を `scripts/thumbnails.mjs` で書き出したもの。外部の画像は含まない | 本プロジェクトの著作物 | 問題なし |
 | 開発用ツール（Vite, TypeScript, Vitest, ESLint, Playwright） | npm | MIT / Apache-2.0 | 配信物には含まれない |
 
 ## 追記のしかた

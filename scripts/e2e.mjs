@@ -81,48 +81,77 @@ const waitState = (page, state, timeout = 30000) =>
   page.waitForFunction((s) => document.documentElement.dataset.state === s, state, { timeout });
 
 try {
-  // 1. 通常の URL: ランダム選択 → URL に作品 ID が書き込まれる
+  // 1. トップ: セレクタ (既定はランダム再生のカード)
   {
-    const random = await openPage({ width: 390, height: 844 }, './');
-    await waitState(random.page, 'ready');
-    check('random selection writes a bookmarkable id', WORK_IDS.includes(new URL(random.page.url()).searchParams.get('id')), random.page.url());
-    await random.context.close();
-  }
-  // 以降の開始・一時停止・回転などの流れは、検証対象の最初の作品で確かめる
-  {
-    const { context, page, problems } = await openPage({ width: 390, height: 844 }, `./?id=${TARGETS[0]}`);
-    await waitState(page, 'ready');
-    const gateVisible = await page.isVisible('#gate');
-    check('start gate is shown before playback', gateVisible);
+    const { context, page, problems } = await openPage({ width: 390, height: 844 }, './');
+    await waitState(page, 'top');
+    const t0 = await diag(page);
+    check('top page shows the selector with "Surprise me" first', t0.view === 'top' && t0.selected === 'random' && await page.isVisible('#selector'), JSON.stringify(t0));
+    check('top page keeps no id in the URL', new URL(page.url()).searchParams.get('id') === null, page.url());
     const noPlayerUi = await page.evaluate(() => document.querySelectorAll('input[type=range], progress, audio[controls], video[controls]').length === 0);
     check('no conventional player controls in the DOM', noPlayerUi);
     const scroll = await page.evaluate(() => ({ h: document.scrollingElement.scrollHeight, w: document.scrollingElement.scrollWidth, ih: innerHeight, iw: innerWidth }));
     check('no unintended scrolling', scroll.h <= scroll.ih && scroll.w <= scroll.iw, JSON.stringify(scroll));
+    // 左へ払うと次のカード、右へ払うと戻る
+    const swipe = async (dx) => {
+      await page.mouse.move(195 - dx / 2, 420);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i++) await page.mouse.move(195 - dx / 2 + (dx * i) / 8, 420);
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+      return (await diag(page)).selected;
+    };
+    const left = await swipe(-160);
+    check('swiping left shows the next machine', left === WORK_IDS[0], left);
+    const right = await swipe(160);
+    const wrap = await swipe(160);
+    check('swiping right goes back and wraps around', right === 'random' && wrap === WORK_IDS.at(-1), `${right}, ${wrap}`);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(500);
+    check('arrow keys move the selection', (await diag(page)).selected === 'random');
+    await page.screenshot({ path: `${shotsDir}/top-phone.png` });
 
-    // 2. 画面全体のタップで開始
-    await page.mouse.click(195, 400);
-    await waitState(page, 'playing', 5000);
+    // 2. 中央のカードのタップで、ランダムに選ばれた作品がそのまま始まる
+    await page.mouse.click(195, 420);
+    await waitState(page, 'playing', 30000);
     await page.waitForTimeout(800);
     const d0 = await diag(page);
-    check('tap starts the audio clock', d0.audioState === 'running', JSON.stringify(d0));
+    check('tapping "Surprise me" starts a random work without a second tap', d0.view === 'work' && WORK_IDS.includes(d0.id) && d0.audioState === 'running', JSON.stringify(d0));
+    check('the playing work is written to the URL', new URL(page.url()).searchParams.get('id') === d0.id, page.url());
+    check('gate is hidden when started from the selector', !(await page.isVisible('#gate')));
     await page.waitForTimeout(3000);
     const d1 = await diag(page);
     const advanced = d1.musicTime - d0.musicTime;
     check('music time follows wall time (frame-rate independent)', Math.abs(advanced - 3) < 0.35, `advanced ${advanced.toFixed(3)}s in 3s`);
-    check('gate is hidden after start', !(await page.isVisible('#gate')));
 
-    // 3. タップで一時停止 / 再開 (音と動きの停止手段)
-    await page.mouse.click(195, 400);
+    // 3. 演奏中のタップは止めずに選択肢を出す。「Pause」で止め、もう一度のタップで続きから
+    await page.mouse.click(195, 300);
+    await page.waitForTimeout(600);
+    const m0 = await diag(page);
+    await page.waitForTimeout(500);
+    const m1 = await diag(page);
+    check('tap shows the choices and keeps playing', m1.menu && m1.state === 'playing' && m1.musicTime > m0.musicTime && await page.isVisible('#menu'), JSON.stringify(m1));
+    await page.click('#menu [data-action=pause]');
     await waitState(page, 'paused', 3000);
     const p0 = (await diag(page)).musicTime;
     await page.waitForTimeout(1000);
     const p1 = await diag(page);
-    check('tap pauses sound and motion', p1.musicTime === p0 && p1.audioState === 'suspended', JSON.stringify(p1));
-    await page.keyboard.press('Space');
+    check('"Pause" stops sound and motion', p1.musicTime === p0 && p1.audioState === 'suspended' && !p1.menu, JSON.stringify(p1));
+    await page.mouse.click(195, 300);
     await waitState(page, 'playing', 3000);
     await page.waitForTimeout(500);
     const r1 = await diag(page);
-    check('Space resumes from the same position', r1.musicTime > p0 && r1.musicTime - p0 < 1.0, `${p0.toFixed(2)} → ${r1.musicTime.toFixed(2)}`);
+    check('tap while paused resumes from the same position', r1.musicTime > p0 && r1.musicTime - p0 < 1.0 && !r1.menu, `${p0.toFixed(2)} → ${r1.musicTime.toFixed(2)}`);
+    await page.keyboard.press('Space');
+    await waitState(page, 'paused', 3000);
+    await page.keyboard.press('Space');
+    await waitState(page, 'playing', 3000);
+    check('Space pauses and resumes directly', true);
+    await page.mouse.click(195, 300);
+    await page.waitForTimeout(400);
+    await page.mouse.click(195, 300);
+    await page.waitForTimeout(500);
+    check('a second tap dismisses the choices', !(await diag(page)).menu);
     await page.keyboard.press('m');
     const statusText = await page.textContent('#status');
     check('M toggles sound off', /Sound off/.test(statusText ?? ''), statusText ?? '');
@@ -153,12 +182,39 @@ try {
     await waitState(page, 'playing', 3000);
     const v = await diag(page);
     check('returning tab resumes in sync', Math.abs(v.musicTime - h.musicTime) < 0.6, `${h.musicTime.toFixed(2)} → ${v.musicTime.toFixed(2)}`);
-    check('no console errors or warnings during playback', problems.length === 0, problems.join(' | '));
+
+    // 6. 「Another piece」で別の作品、「All pieces」でトップへ
+    const before = v.id;
+    await page.mouse.click(422, 150);
+    await page.waitForSelector('#menu.is-visible');
+    await page.click('#menu [data-action=next]');
+    await page.waitForFunction((id) => { const d = window.__melodiorama.diagnostics(); return d.id !== id && d.state === 'playing'; }, before, { timeout: 30000 });
+    const n1 = await diag(page);
+    check('"Another piece" plays a different work', n1.id !== before && WORK_IDS.includes(n1.id), `${before} → ${n1.id}`);
+    check('only one canvas remains after switching', await page.evaluate(() => document.querySelectorAll('canvas').length) === 1);
+    await page.waitForTimeout(1200);
+    await page.mouse.click(422, 150);
+    await page.waitForSelector('#menu.is-visible');
+    await page.click('#menu [data-action=top]');
+    await waitState(page, 'top', 5000);
+    await page.waitForTimeout(1500);
+    const top = await diag(page);
+    check('"All pieces" returns to the selector and silences the work', top.view === 'top' && top.activeVoices === 0 && new URL(page.url()).searchParams.get('id') === null, JSON.stringify(top));
+    check('no canvas is left on the top page', await page.evaluate(() => document.querySelectorAll('canvas').length) === 0);
+    check('no console errors or warnings across the selector and playback', problems.length === 0, problems.join(' | '));
     await context.close();
   }
 
-  // 6. 終盤から再生 → 終了表示 → 再生し直し (資源が解放されること)
-  for (const [id, from] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155], ['0007', 208], ['0008', 136], ['0009', 61], ['0010', 34]])) {
+  // 7. 作品の URL を直接開くと、開始の案内から始まる
+  {
+    const { context, page } = await openPage({ width: 390, height: 844 }, `./?id=${TARGETS[0]}`);
+    await waitState(page, 'ready');
+    check('a bookmarked work URL shows its start gate', await page.isVisible('#gate'));
+    await context.close();
+  }
+
+  // 8. 終盤から再生 → 終了表示 → タップでトップへ (資源が解放されること)
+  for (const [i, [id, from]] of only([['0001', 126], ['0002', 204], ['0003', 96], ['0004', 140], ['0005', 110], ['0006', 155], ['0007', 208], ['0008', 136], ['0009', 61], ['0010', 34]]).entries()) {
     const { context, page, problems } = await openPage({ width: 1280, height: 720 }, `./?id=${id}&from=${from}`);
     await waitState(page, 'ready');
     await page.keyboard.press('Enter');
@@ -169,26 +225,40 @@ try {
     await page.waitForTimeout(2500);
     const e = await diag(page);
     check(`${id}: voices are released after the end`, e.activeVoices === 0, JSON.stringify(e));
+    check(`${id}: a countdown to the next piece is shown`, e.countdown !== null && /Another piece begins in \d+/.test(await page.textContent('#credits-next') ?? ''), JSON.stringify(e));
     await page.screenshot({ path: `${shotsDir}/ended-${id}.png` });
-    await page.mouse.click(640, 300);
-    await waitState(page, 'playing', 5000);
-    await page.waitForTimeout(1500);
-    const again = await diag(page);
-    check(`${id}: tap after the end plays again from the start`, again.musicTime < 0 && again.musicTime > START_TIMES[id] - 0.4, JSON.stringify(again));
-    check(`${id}: no console errors around ending and replay`, problems.length === 0, problems.join(' | '));
+    if (i === 0) {
+      // 何もしなければ、操作なしで次のランダム再生へ移る (自動再生制限のもとで)
+      await page.waitForFunction((cur) => { const d = window.__melodiorama.diagnostics(); return d.id !== cur && d.state === 'playing'; }, id, { timeout: 25000 });
+      await page.waitForTimeout(1000);
+      const next = await diag(page);
+      check(`${id}: without input, another random work starts on its own`, next.id !== id && next.audioState === 'running' && next.musicTime < 0 && next.musicTime > START_TIMES[next.id] - 0.4, JSON.stringify(next));
+    } else {
+      await page.mouse.click(640, 300);
+      await waitState(page, 'top', 5000);
+      check(`${id}: tap after the end returns to the selector`, (await diag(page)).view === 'top');
+    }
+    check(`${id}: no console errors around the ending`, problems.length === 0, problems.join(' | '));
     await context.close();
   }
 
-  // 7. 不正な作品 ID
+  // 9. 不正な作品 ID はトップへ
   {
     const { context, page, problems } = await openPage({ width: 820, height: 1180 }, './?id=9999');
-    await waitState(page, 'ready');
-    check('unknown id falls back to a registered work', WORK_IDS.includes(new URL(page.url()).searchParams.get('id')), page.url());
+    await waitState(page, 'top');
+    check('unknown id falls back to the selector', new URL(page.url()).searchParams.get('id') === null, page.url());
     check('unknown id causes no errors', problems.length === 0, problems.join(' | '));
     await context.close();
   }
+  for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['tablet-landscape', { width: 1180, height: 820 }], ['phone-landscape', { width: 844, height: 390 }]]) {
+    const { context, page } = await openPage(vp, './');
+    await waitState(page, 'top');
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${shotsDir}/top-${name}.png` });
+    await context.close();
+  }
 
-  // 8. 端末ごとの構図 (静止画)
+  // 10. 端末ごとの構図 (静止画)
   const viewports = {
     'phone-portrait': { width: 390, height: 844 },
     'phone-landscape': { width: 844, height: 390 },

@@ -242,6 +242,278 @@ body {
   text-decoration: underline;
 }
 
+.credits__next {
+  margin: 0.35rem 0 0;
+  min-height: 1.2em;
+  font-size: clamp(0.7rem, 2.2vw, 0.8rem);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+/* 演奏中のタップで出る選択肢 (操作がなければ数秒で消える。音は止めない) */
+.menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(34px + var(--safe-bottom));
+  transform: translate(-50%, 8px);
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: rgba(8, 9, 16, 0.62);
+  box-shadow: 0 0 0 1px rgba(217, 178, 103, 0.22), 0 6px 30px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  white-space: nowrap;
+}
+
+.menu.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.menu__item {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(0.8rem, 2.6vw, 0.92rem);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  outline: none;
+  background: rgba(217, 178, 103, 0.16);
+  color: #fff4dc;
+}
+
+/* トップ: 作品のカードを円環状に並べたセレクタ */
+.selector {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(60, 48, 30, 0.55) 0%, rgba(5, 6, 11, 0) 62%),
+    var(--bg);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  touch-action: pan-y;
+}
+
+.selector.is-visible {
+  opacity: 1;
+}
+
+.selector__head {
+  position: absolute;
+  top: calc(clamp(18px, 4.5vh, 44px) + var(--safe-top));
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.selector__brand {
+  margin: 0;
+  font-weight: normal;
+  font-size: clamp(1.05rem, 3.6vw, 1.35rem);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--gold);
+  padding-left: 0.42em;
+}
+
+.selector__motto {
+  margin: 0.3rem 0 0;
+  font-style: italic;
+  font-size: clamp(0.85rem, 2.8vw, 1rem);
+  color: var(--ink-dim);
+}
+
+.selector__track {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
+.selector.is-dragging .selector__track {
+  cursor: grabbing;
+}
+
+.card {
+  --card-w: min(72vw, 330px, calc((100vh - 230px) * 0.62));
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: var(--card-w);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #11131c;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(217, 178, 103, 0.18), 0 18px 50px rgba(0, 0, 0, 0.6);
+  will-change: transform, opacity;
+  -webkit-user-drag: none;
+}
+
+.selector.is-animating .card {
+  transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.42s ease;
+}
+
+.card.is-current {
+  box-shadow: 0 0 0 1px rgba(217, 178, 103, 0.5), 0 22px 60px rgba(0, 0, 0, 0.7);
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--gold), 0 22px 60px rgba(0, 0, 0, 0.7);
+}
+
+.card__art {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  background: #0b0c13;
+}
+
+.card__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.card--random .card__art {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.card--random .card__art img {
+  opacity: 0.4;
+  filter: saturate(0.7);
+}
+
+.card__mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 9, 16, 0.78);
+  box-shadow: 0 0 0 2px var(--gold), 0 0 40px rgba(0, 0, 0, 0.7);
+  color: var(--gold);
+  font-size: calc(var(--card-w) * 0.17);
+  line-height: 1;
+}
+
+.card__text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 2.4rem 1rem 0.95rem;
+  background: linear-gradient(to top, rgba(5, 6, 11, 0.95) 0%, rgba(5, 6, 11, 0.75) 55%, rgba(5, 6, 11, 0) 100%);
+}
+
+.card__title {
+  font-size: clamp(0.82rem, 2.6vw, 0.95rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.card__piece {
+  font-size: clamp(0.76rem, 2.4vw, 0.86rem);
+  line-height: 1.35;
+  color: var(--ink-dim);
+}
+
+.card__piece em {
+  color: var(--ink);
+}
+
+.selector__arrow {
+  position: absolute;
+  top: 52%;
+  z-index: 200;
+  width: 44px;
+  height: 64px;
+  margin-top: -32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 2.2rem;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+}
+
+.selector__arrow:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.selector__arrow--prev {
+  left: calc(10px + var(--safe-left));
+}
+
+.selector__arrow--next {
+  right: calc(10px + var(--safe-right));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .selector__arrow {
+    display: block;
+  }
+}
+
+.selector__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(clamp(14px, 3.5vh, 34px) + var(--safe-bottom));
+  margin: 0;
+  text-align: center;
+  font-size: clamp(0.74rem, 2.4vw, 0.86rem);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .veil {
   position: absolute;
   inset: 0;
@@ -253,6 +525,11 @@ body {
 
 .veil.is-clear {
   opacity: 0;
+}
+
+/* 画面を離れるときは早めに暗くする */
+.veil:not(.is-clear) {
+  transition-duration: 0.6s;
 }
 
 .noscript {
@@ -270,7 +547,9 @@ body {
   .gate,
   .credits,
   .veil,
-  .caption {
+  .caption,
+  .menu,
+  .selector {
     transition-duration: 0.3s;
   }
 }

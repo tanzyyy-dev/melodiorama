@@ -161,6 +161,8 @@ export class Stage {
   dispose(): void {
     this.composer?.dispose();
     this.renderer.dispose();
+    // 作品を切り替えるたびに描画器を作り直すので、WebGL のコンテキストを確実に手放す
+    this.renderer.forceContextLoss();
     this.canvas.remove();
   }
 }

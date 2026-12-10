@@ -6,9 +6,9 @@
 
 ```
                 ┌───────────── ブラウザ (静的ファイルのみ) ─────────────┐
- URL ?id=0001 → │ main.ts ─ selectWork ─ registry ─(動的 import)→ 作品モジュール │
-                │    │                                                      │
-                │    └─ App (ライフサイクル)                                │
+ URL ?id=0001 → │ main.ts ─ Shell ─ registry ─(動的 import)→ 作品モジュール  │
+                │            ├─ Selector (トップページ・カードの一覧)       │
+                │            └─ App (1 作品のライフサイクル)                │
                 │         ├─ Stage (WebGL 描画・ブルーム・品質)              │
                 │         ├─ AudioEngine (Web Audio 出力系統)               │
                 │         ├─ Transport (発音の先行予約・音楽時計)            │
@@ -23,9 +23,11 @@
 
 | 責務 | 場所 | 内容 |
 | --- | --- | --- |
-| 作品選択 | `src/app/selectWork.ts` | `?id=` の正規化（`1` → `0001`）、未指定・不正時のランダム選択 |
+| 作品選択 | `src/app/selectWork.ts` | `?id=` の正規化（`1` → `0001`）。未指定・不正時はトップページ |
+| 画面の切り替え | `src/app/shell.ts` | トップ ⇄ 作品の切り替えをページ遷移なしで行う。AudioContext（`AudioEngine`）を 1 つだけ作って作品間で使い回すので、終了後の自動の次作品も自動再生制限に掛からない。聴いた作品を覚えて、まだ聴いていない作品からランダムに選ぶ |
+| 作品セレクタ | `src/app/selector.ts`、`carousel.ts` | カードの並び・スワイプとスナップの計算（純粋関数）・キー操作。カード絵は `public/thumbs/`（`scripts/thumbnails.mjs` で生成） |
 | 作品メタデータ・登録 | `src/works/registry.ts`、各作品の `meta` | ID・題名・楽曲名・作曲者 |
-| ライフサイクル | `src/app/app.ts` | loading → ready → playing ⇄ paused → ended、可視状態の監視、描画ループ、UI 文字の出し入れ |
+| ライフサイクル | `src/app/app.ts` | loading → ready → playing ⇄ paused → ended、可視状態の監視、描画ループ、UI 文字の出し入れ、タップの 3 択、終了後の次作品までの秒読み |
 | 作品の約束事 | `src/core/work.ts` | `WorkModule.create()` → `WorkInstance`（`prepareAudio` / `createCues` / `update(frame)` / `dispose`） |
 | 演奏タイムライン | `src/core/timeline/` | `NoteEvent`（時刻・音高・強さ・止音時刻・声部・小節）、テンポマップ |
 | 音響処理 | `src/core/audio/engine.ts`、`reverb.ts` | 発音 → ローパス → ゲイン → 定位 → (乾いた音 + 残響) → コンプレッサー → マスター → 消音 |
@@ -88,7 +90,7 @@
 
 - 音色: 曲で使う 32 音高ぶんの波形を、操作前に純粋な計算で生成します（1 音ごとに処理を譲り、UI を止めない）。AudioBuffer は再生時に一度だけ作り、全発音で共有します。
 - 発音ノードは終了時（`onended`）に切断され、`stopAll()` で一括停止できます。E2E で「曲の終了後に発音中の音源が 0 になる」ことを確認しています。
-- 3D: ジオメトリとマテリアルは作品の `dispose()` でまとめて解放します。再生し直しでは何も作り直さず、音楽時刻を巻き戻すだけです（映像は t の関数なので状態のリセットが不要）。
+- 3D: ジオメトリとマテリアルは作品の `dispose()` でまとめて解放します。作品を切り替えるときは、発音をすべて止め（`stopAll()`）、作品とレンダラーを破棄し、WebGL コンテキストも明示的に手放します（`forceContextLoss()`）。AudioContext だけは残して次の作品で使い回します。E2E で、トップへ戻ると canvas と発音中の音源が 0 になることを確認しています。
 - 描画ループ: 一時停止中・終了後・タブ非表示中は止め、開始前の待機画面は約 30 fps に抑えます。
 - 品質: 端末の特徴（コア数・メモリ・タッチ端末か）から初期品質を推定し、実行中は平均フレーム時間が予算（約 22 ms）を超え続けたら 1 段階ずつ下げます（上げ直しはしない）。
 
