@@ -28,4 +28,9 @@ export const WORKS: readonly WorkEntry[] = [
     title: 'Candle Pyramid',
     load: () => import('./0003-candle-pyramid/index').then((m) => m.default),
   },
+  {
+    id: '0004',
+    title: 'Glass Reverie',
+    load: () => import('./0004-glass-reverie/index').then((m) => m.default),
+  },
 ];

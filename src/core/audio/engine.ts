@@ -17,6 +17,11 @@ export interface VoiceParams {
   cutoff?: number;
   /** 再生速度 (1 = 原音) */
   playbackRate?: number;
+  /**
+   * 持続音: バッファの [start, end] (秒) を繰り返し再生し、release() で止めるまで鳴らし続ける。
+   * 止め忘れを防ぐため maxDuration 秒後には必ず止まる。
+   */
+  loop?: { start: number; end: number; maxDuration: number };
 }
 
 /** 発音中のボイス。ダンパー (止音) の制御に使う */
@@ -150,7 +155,13 @@ export class AudioEngine {
     panner.connect(this.dryBus);
     panner.connect(this.reverbSend);
 
-    const endAt = when + buffer.duration / (params.playbackRate ?? 1);
+    let endAt = when + buffer.duration / (params.playbackRate ?? 1);
+    if (params.loop) {
+      src.loop = true;
+      src.loopStart = params.loop.start;
+      src.loopEnd = params.loop.end;
+      endAt = when + params.loop.maxDuration;
+    }
     src.start(when);
     src.stop(endAt);
     this.track(src, [filter, amp, panner]);
