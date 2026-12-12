@@ -23,7 +23,15 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0011') {
+  if (id === '0012') {
+    const inst = await import(`${root}src/works/0012-tideclock/instrument.ts`);
+    const { buildScore } = await import(`${root}src/works/0012-tideclock/score.ts`);
+    const score = buildScore();
+    notes = score.notes;
+    seconds = pre + score.final + 10;
+    const bank = inst.renderSampleBank(notes);
+    makeCues = (engine) => inst.createCues(engine, bank, notes);
+  } else if (id === '0011') {
     const inst = await import(`${root}src/works/0011-fractal-canopy/instrument.ts`);
     const { buildScore } = await import(`${root}src/works/0011-fractal-canopy/score.ts`);
     const { buildMotion, TAIL } = await import(`${root}src/works/0011-fractal-canopy/motion.ts`);

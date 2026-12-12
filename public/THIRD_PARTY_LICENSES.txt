@@ -25,3 +25,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+0012 Tideclock — musical score
+Invention 1, BWV 772, Johann Sebastian Bach, typeset by jeff covey
+Mutopia-2008/06/15-40, Copyright © 2008
+https://www.mutopiaproject.org/ftp/BachJS/BWV772/bach-invention-01/
+The score and its adaptation (MIDI converted to note data with new timing,
+articulation, dynamics and a rolled final chord) are licensed under
+Creative Commons Attribution-ShareAlike 3.0 Unported.
+https://creativecommons.org/licenses/by-sa/3.0/
