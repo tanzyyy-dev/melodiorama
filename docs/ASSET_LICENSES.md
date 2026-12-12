@@ -245,7 +245,7 @@ Melodiorama で使用するすべての楽曲・楽譜・音源・素材の出�
 | --- | --- |
 | 楽曲・選曲理由 | J. S. バッハ（1685–1750）《インヴェンション第1番》ハ長調 BWV 772（1723 年の曲集）。半小節遅れの模倣と途中の声部交代を、二匹の鯉の対話として見せる |
 | 楽曲の権利 | 作曲者の没後 270 年以上、[旧バッハ全集第3巻](https://imslp.org/wiki/Invention_in_C_major,_BWV_772_(Bach,_Johann_Sebastian))は1853年刊。楽曲は日本・米国・EU でパブリックドメイン |
-| 楽譜・楽曲データ | [Mutopia Project, Invention 1](https://www.mutopiaproject.org/ftp/BachJS/BWV772/bach-invention-01/), jeff covey, Mutopia-2008/06/15-40、底本 Bach-Gesellschaft。LilyPond 版の MIDI を音高・位置・長さに変換。全22小節。楽譜由来のデータとその翻案には同じ [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) を適用（表示・継承の条件で商用利用、改変、再配布可）。配信物の THIRD_PARTY_LICENSES.txt に明記 |
+| 楽譜・楽曲データ | [Mutopia Project, Invention 1](https://www.mutopiaproject.org/ftp/BachJS/BWV772/bach-invention-01/), jeff covey, Mutopia-2008/06/15-40、底本 Bach-Gesellschaft。LilyPond 版の MIDI を音高・位置・長さに変換。全22小節。LilyPond 本文を別に解析し、上声240音・低声218音の音高、発音位置、タイを含む長さが一致することを確認。楽譜由来のデータとその翻案には同じ [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) を適用（表示・継承の条件で商用利用、改変、再配布可）。配信物の THIRD_PARTY_LICENSES.txt に明記 |
 | 演奏解釈 | 版の MIDI に合わせ装飾記号は主音で演奏。終止は下から順に分散しフェルマータを置く。テンポ・強弱・離鍵は固定 |
 | 音源・映像・フォント | 二種の撥弦音は加算合成。錦鯉、文字盤、背景はコードで生成。外部の画像・録音・モデルは不使用。端末標準書体のみ |
 

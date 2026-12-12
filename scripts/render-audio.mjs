@@ -30,7 +30,7 @@ const result = await page.evaluate(async ([root, id]) => {
     notes = score.notes;
     seconds = pre + score.final + 10;
     const bank = inst.renderSampleBank(notes);
-    makeCues = (engine) => inst.createCues(engine, bank, notes);
+    makeCues = (engine) => inst.createCues(engine, bank, notes, score.bar);
   } else if (id === '0011') {
     const inst = await import(`${root}src/works/0011-fractal-canopy/instrument.ts`);
     const { buildScore } = await import(`${root}src/works/0011-fractal-canopy/score.ts`);

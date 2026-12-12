@@ -95,4 +95,11 @@ export const WORKS: readonly WorkEntry[] = [
     composer: 'Johann Pachelbel',
     load: () => import('./0011-fractal-canopy/index').then((m) => m.default),
   },
+  {
+    id: '0012',
+    title: 'Tideclock',
+    piece: 'Invention in C major, BWV 772',
+    composer: 'Johann Sebastian Bach',
+    load: () => import('./0012-tideclock/index').then((m) => m.default),
+  },
 ];
