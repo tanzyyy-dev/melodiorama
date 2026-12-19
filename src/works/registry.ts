@@ -102,4 +102,11 @@ export const WORKS: readonly WorkEntry[] = [
     composer: 'Johann Sebastian Bach',
     load: () => import('./0012-tideclock/index').then((m) => m.default),
   },
+  {
+    id: '0013',
+    title: 'Medusa Choir',
+    piece: 'Prelude in E minor, Op. 28 No. 4',
+    composer: 'Frédéric Chopin',
+    load: () => import('./0013-medusa-choir/index').then((m) => m.default),
+  },
 ];
