@@ -1,0 +1,59 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tanzyyy-dev/tanzyyy-dev.github.io/main/schemas/portfolio.schema.json",
+  "schemaVersion": 1,
+  "published": true,
+  "slug": "melodiorama",
+  "title": "Melodiorama",
+  "category": "contents",
+  "categoryLabel": {
+    "ja": "インタラクティブWebアート",
+    "en": "Interactive web art"
+  },
+  "genre": {
+    "ja": "Webアート・音楽映像",
+    "en": "Web art / Musical animation"
+  },
+  "devices": [
+    "pc",
+    "tablet",
+    "smartphone"
+  ],
+  "summary": {
+    "ja": "Music in motion. — 音楽が、動く彫刻になる。\n\n鉄球が奏でる螺旋のカリヨン、月夜の湖に広がる光の波紋、ろうそくで回るクリスマスピラミッド、光の妖精が奏でるグラスハープ。クラシックの名曲と独創的な演奏装置が一体となったWebアート作品。",
+    "en": "Music in motion. — Music becomes a moving sculpture.\n\nA spiral carillon played by falling steel balls, ripples of light on a moonlit lake, a candle-powered Christmas pyramid, and a glass harp played by luminous fairies. Melodiorama brings classical music and imaginative instruments together in a browser-based artwork."
+  },
+  "media": [
+    {
+      "type": "image",
+      "src": "/images/contents/melodiorama-demo.gif",
+      "alt": {
+        "ja": "螺旋のカリヨン、月夜の湖、ろうそくのピラミッド、グラスハープの演奏シーンをつないだデモ",
+        "en": "Animated demo featuring Spiral Carillon, Lantern Lake, Candle Pyramid and Glass Reverie"
+      }
+    }
+  ],
+  "url": "https://tanzyyy-dev.github.io/melodiorama/",
+  "releasedAt": "2026-12-10",
+  "notes": [
+    {
+      "ja": "Three.jsによるリアルタイム3D描画とWeb Audio APIによる音響合成。音楽のタイムラインに合わせて演奏装置が動きます。",
+      "en": "Real-time 3D rendering with Three.js and sound synthesis with the Web Audio API. The instruments move in sync with the musical timeline."
+    },
+    {
+      "ja": "外部の録音や映像素材を使用せず、ブラウザ内で音と映像を生成する静的Webアート作品。",
+      "en": "A static web artwork that generates sound and visuals in the browser without external recordings or visual assets."
+    }
+  ],
+  "status": "active",
+  "release": {
+    "source": "manual",
+    "version": "1.0.0",
+    "updatedAt": "2026-12-10",
+    "notes": [
+      {
+        "ja": "Ver 1.0.0リリース",
+        "en": "Ver 1.0.0 released"
+      }
+    ]
+  }
+}
