@@ -109,4 +109,11 @@ export const WORKS: readonly WorkEntry[] = [
     composer: 'Frédéric Chopin',
     load: () => import('./0013-medusa-choir/index').then((m) => m.default),
   },
+  {
+    id: '0014',
+    title: 'Rose Relay',
+    piece: 'Es ist ein Ros’ entsprungen',
+    composer: 'Traditional · Michael Praetorius',
+    load: () => import('./0014-rose-relay/index').then((m) => m.default),
+  },
 ];

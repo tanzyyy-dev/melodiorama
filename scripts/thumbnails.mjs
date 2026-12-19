@@ -13,6 +13,7 @@ import { chromium } from 'playwright-core';
 const MOMENTS = {
   '0001': 30, '0002': 150, '0003': 33.6, '0004': 60, '0005': 27.4,
   '0006': 60, '0007': 60.89, '0008': 86.3, '0009': 23.1, '0010': 13.4, '0011': 30, '0012': 8.1, '0013': 72.68,
+  '0014': 46.95,
 };
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {

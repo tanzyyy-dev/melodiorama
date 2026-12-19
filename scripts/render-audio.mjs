@@ -23,7 +23,15 @@ const result = await page.evaluate(async ([root, id]) => {
   let notes;
   let seconds;
   let makeCues;
-  if (id === '0013') {
+  if (id === '0014') {
+    const inst = await import(`${root}src/works/0014-rose-relay/instrument.ts`);
+    const { buildScore } = await import(`${root}src/works/0014-rose-relay/score.ts`);
+    const score = buildScore();
+    notes = score.notes;
+    seconds = pre + score.end + 6;
+    const bank = await inst.renderSampleBank(notes);
+    makeCues = (engine) => inst.createCues(engine, bank, notes);
+  } else if (id === '0013') {
     const inst = await import(`${root}src/works/0013-medusa-choir/instrument.ts`);
     const { buildScore } = await import(`${root}src/works/0013-medusa-choir/score.ts`);
     const score = buildScore();

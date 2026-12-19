@@ -267,6 +267,20 @@ Melodiorama で使用するすべての楽曲・楽譜・音源・素材の出�
 
 - 自筆譜・底本そのものとの照合、ヘッドホン・スマートフォンでの聴感、実機での遅延・発熱・電池消費は未確認。
 
+## 作品 0014 — Rose Relay
+
+| 項目 | 内容 |
+| --- | --- |
+| 楽曲・選曲理由 | ドイツの伝承曲《Es ist ein Ros’ entsprungen》（エサイの根より）。冒頭の二度の同形と、結びの内声が異なる三度目を、四列の音叉の動きで読み取れる |
+| 原曲・編曲の権利 | [プリンストン大学美術館の解説](https://artmuseum.princeton.edu/art/stories-perspectives/audio/es-ist-ein-ros-entsprungen-15th/16th-century-melchior-volpius-1570)で旋律の刊行（1599年）、Michael Praetorius（1621年没）の四声版（1609年）を確認。匿名原曲の公表、編曲者の没年、刊本のいずれからも400年以上。日本・EU・米国で原曲・編曲ともに保護期間満了 |
+| 使用版・転記 | 1609年 Wolfenbüttel 刊 Musae Sioniae 第6部第53曲を底本とする [Thomas Scharkowski 植字版](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1175)（Mutopia-2007/12/08-1175）。2026-12-19 UTC に [LilyPond](https://www.mutopiaproject.org/ftp/Anonymous/es_ist_ein_ros_entsprungen/es_ist_ein_ros_entsprungen.ly) の copyright と配布ページの [Public Domain](https://www.mutopiaproject.org/legal.html#publicdomain) を確認。商用・改変・再配布・演奏可。[同版MIDI](https://www.mutopiaproject.org/ftp/Anonymous/es_ist_ein_ros_entsprungen/es_ist_ein_ros_entsprungen.mid) は照合用。歌詞・他の編曲・録音は不使用 |
+| 演奏解釈 | 四声を八分音符単位で転記し、全190音（上から45・53・47・45音）の位置、音高、音価が一致。拍速、強弱、電流を切る時刻は固定。歌詞の異なる節を重ねず、譜面の一巡を演奏 |
+| 音源・映像・フォント | 音叉と共鳴箱を加算合成。回路、金属、木部、薔薇の装飾は手続き生成。金属の映り込みも自作。端末標準書体 |
+
+### 未確認事項（作品 0014）
+
+- 1609年の刊本そのものとの照合、ヘッドホン・スマートフォンでの通し聴き、実機の遅延・発熱・電池消費は未確認。
+
 ## アプリケーション共通
 
 | 素材 | 出典 | ライセンス | 確認結果 |
