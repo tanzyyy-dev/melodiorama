@@ -281,6 +281,20 @@ Melodiorama で使用するすべての楽曲・楽譜・音源・素材の出�
 
 - 1609年の刊本そのものとの照合、ヘッドホン・スマートフォンでの通し聴き、実機の遅延・発熱・電池消費は未確認。
 
+## 作品 0015 — Midnight Spats
+
+| 項目 | 内容 |
+| --- | --- |
+| 楽曲と選曲理由 | S. ジョプリン《The Entertainer》（1902年）。左手の規則的な足取りに対して、右手が先回りする二拍子のラグタイム。二組の靴の着地で拍のずれが見える |
+| 原曲の権利 | [米国議会図書館の書誌](https://www.loc.gov/item/2023864238/)で Scott Joplin（1868–1917）および John Stark の1902年刊を確認。著者没後100年以上、初版刊行後120年以上。日本・EU・米国で保護期間満了。所蔵画像は不使用 |
+| 版・転記 | 1902年原版の複製に基づく [Mutopia-2016/11/25-263](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=263)（Chris Sawer 管理、Simon Albrecht 改訂）。2026-12-19 UTC に配布ページ、[LilyPond の license と脚注](https://www.mutopiaproject.org/ftp/JoplinS/entertainer/entertainer.ly)、[利用条件](https://www.mutopiaproject.org/legal.html#publicdomain)を確認。植字は Public Domain、商用利用・変更・配布・演奏可。[同版 MIDI](https://www.mutopiaproject.org/ftp/JoplinS/entertainer/entertainer.mid)の音高、位置と音価を転記し、反復の指示は譜面を優先。他者編曲・録音は不使用 |
+| 演奏解釈 | 全曲、展開後152小節。MIDIで省略されたB反復の右手8vaを補い、序奏の譜表移動を両手に振り分けた。テンポ、アクセント、離鍵は固定 |
+| 音・映像・書体 | 靴底の打音と共鳴を合成。靴、劇場、緞帳、装飾は幾何形状と自作の色で制作。端末標準書体 |
+
+### 未確認事項（作品 0015）
+
+- 初版現物との照合、実機の音と映像の同期、スピーカーとヘッドホンでの聴感、発熱・電池消費は未確認。
+
 ## アプリケーション共通
 
 | 素材 | 出典 | ライセンス | 確認結果 |

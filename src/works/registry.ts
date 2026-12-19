@@ -116,4 +116,11 @@ export const WORKS: readonly WorkEntry[] = [
     composer: 'Traditional · Michael Praetorius',
     load: () => import('./0014-rose-relay/index').then((m) => m.default),
   },
+  {
+    id: '0015',
+    title: 'Midnight Spats',
+    piece: 'The Entertainer',
+    composer: 'Scott Joplin',
+    load: () => import('./0015-midnight-spats/index').then((m) => m.default),
+  },
 ];
